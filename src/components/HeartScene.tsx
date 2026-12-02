@@ -30,7 +30,6 @@ interface HeartSceneProps {
 interface MeshRecord {
   id: string;
   mesh: THREE.Mesh;
-  outlineMesh: THREE.Mesh;
   basePos: THREE.Vector3;
   explodeVec: THREE.Vector3;
   baseScale: THREE.Vector3;
@@ -60,44 +59,29 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   const calloutRef = useRef<HTMLDivElement | null>(null);
 
   const [modelLoading, setModelLoading] = useState(true);
-  const [loadPercent, setLoadPercent] = useState(0);
   const [modelError, setModelError] = useState<string | null>(null);
   const [hoverInfo, setHoverInfo] = useState<{ id: string; x: number; y: number } | null>(null);
 
   const handRef = useRef(handState);
+  handRef.current = handState;
   const bpmRef = useRef(bpm);
+  bpmRef.current = bpm;
   const clinicalRef = useRef(clinicalMode);
+  clinicalRef.current = clinicalMode;
   const xrayRef = useRef(xrayMode);
+  xrayRef.current = xrayMode;
   const soundRef = useRef(heartSoundEnabled);
+  soundRef.current = heartSoundEnabled;
   const explodeRef = useRef(explodeAmount);
+  explodeRef.current = explodeAmount;
   const bloodFlowRef = useRef(showBloodFlow);
+  bloodFlowRef.current = showBloodFlow;
   const selectedPartRef = useRef(selectedPartId);
+  selectedPartRef.current = selectedPartId;
   const onSelectPartRef = useRef(onSelectPart);
+  onSelectPartRef.current = onSelectPart;
   const onExplodeChangeRef = useRef(onExplodeChange);
-
-  useEffect(() => {
-    handRef.current = handState;
-    bpmRef.current = bpm;
-    clinicalRef.current = clinicalMode;
-    xrayRef.current = xrayMode;
-    soundRef.current = heartSoundEnabled;
-    explodeRef.current = explodeAmount;
-    bloodFlowRef.current = showBloodFlow;
-    selectedPartRef.current = selectedPartId;
-    onSelectPartRef.current = onSelectPart;
-    onExplodeChangeRef.current = onExplodeChange;
-  }, [
-    handState,
-    bpm,
-    clinicalMode,
-    xrayMode,
-    heartSoundEnabled,
-    explodeAmount,
-    showBloodFlow,
-    selectedPartId,
-    onSelectPart,
-    onExplodeChange,
-  ]);
+  onExplodeChangeRef.current = onExplodeChange;
 
   const heartRootRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -176,9 +160,9 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     const realHeartGroup = new THREE.Group();
     heartRoot.add(realHeartGroup);
 
-    // Group 2: 11-Part Dissection Heart (heart.glb) — hidden when intact (0 GPU cost!), temporarily enabled for raycast
+    // Group 2: 11-Part Dissection Heart (heart.glb) — invisible collider when intact, visible when exploded
     const dissectHeartGroup = new THREE.Group();
-    dissectHeartGroup.visible = false;
+    dissectHeartGroup.visible = true;
     heartRoot.add(dissectHeartGroup);
 
     const meshRecords: MeshRecord[] = [];
@@ -222,11 +206,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         realHeartGroup.add(wrapper);
         setModelLoading(false);
       },
-      (xhr) => {
-        if (xhr.total > 0) {
-          setLoadPercent(Math.min(100, Math.round((xhr.loaded / xhr.total) * 100)));
-        }
-      },
+      undefined,
       (err) => {
         console.error('Failed to load heart_real.glb:', err);
         setModelError('Realistik 3D yurak modelini yuklab bo‘lmadi');
@@ -251,52 +231,36 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       wrapper.add(model);
       dissectHeartGroup.add(wrapper);
 
-      const rawMeshes: THREE.Mesh[] = [];
       model.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
-          rawMeshes.push(obj as THREE.Mesh);
+          const mesh = obj as THREE.Mesh;
+          mesh.userData.partId = mesh.name;
+          clickableMeshes.push(mesh);
+
+          if (Array.isArray(mesh.material)) {
+            mesh.material = mesh.material.map((m) => m.clone());
+          } else if (mesh.material) {
+            mesh.material = mesh.material.clone();
+          }
+
+          mesh.geometry.computeBoundingBox();
+          const mCenter = new THREE.Vector3();
+          if (mesh.geometry.boundingBox) {
+            mesh.geometry.boundingBox.getCenter(mCenter);
+          }
+          const dir = mCenter.clone().sub(center);
+          if (dir.lengthSq() < 0.0001) dir.set(0, 0.2, 0.2);
+          dir.normalize().multiplyScalar(0.55 / scale);
+
+          meshRecords.push({
+            id: mesh.name,
+            mesh,
+            basePos: mesh.position.clone(),
+            explodeVec: dir,
+            baseScale: mesh.scale.clone(),
+          });
         }
       });
-
-      for (const mesh of rawMeshes) {
-        mesh.userData.partId = mesh.name;
-        clickableMeshes.push(mesh);
-
-        if (Array.isArray(mesh.material)) {
-          mesh.material = mesh.material.map((m) => m.clone());
-        } else if (mesh.material) {
-          mesh.material = mesh.material.clone();
-        }
-
-        mesh.geometry.computeBoundingBox();
-        const mCenter = new THREE.Vector3();
-        if (mesh.geometry.boundingBox) {
-          mesh.geometry.boundingBox.getCenter(mCenter);
-        }
-        const dir = mCenter.clone().sub(center);
-        if (dir.lengthSq() < 0.0001) dir.set(0, 0.2, 0.2);
-        dir.normalize().multiplyScalar(0.55 / scale);
-
-        const outlineMat = new THREE.MeshBasicMaterial({
-          color: 0xfbbf24,
-          wireframe: true,
-          transparent: true,
-          opacity: 0.55,
-        });
-        const outlineMesh = new THREE.Mesh(mesh.geometry, outlineMat);
-        outlineMesh.visible = false;
-        outlineMesh.scale.setScalar(1.015);
-        mesh.add(outlineMesh);
-
-        meshRecords.push({
-          id: mesh.name,
-          mesh,
-          outlineMesh,
-          basePos: mesh.position.clone(),
-          explodeVec: dir,
-          baseScale: mesh.scale.clone(),
-        });
-      }
     });
 
     // Blood Flow Particles
@@ -338,21 +302,12 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     const raycaster = new THREE.Raycaster();
     const mouseNdc = new THREE.Vector2();
 
-    const raycastHeart = () => {
-      const prevVis = dissectHeartGroup.visible;
-      dissectHeartGroup.visible = true;
-      dissectHeartGroup.updateMatrixWorld(true);
-      const hits = raycaster.intersectObjects(clickableMeshes, false);
-      dissectHeartGroup.visible = prevVis;
-      return hits;
-    };
-
     const handlePointerDown = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouseNdc, camera);
-      const hits = raycastHeart();
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
       if (hits.length > 0) {
         const partId = hits[0].object.userData.partId as string;
         if (partId) onSelectPartRef.current(partId);
@@ -363,7 +318,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouseNdc, camera);
-      const hits = raycastHeart();
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
       if (hits.length > 0) {
         const partId = hits[0].object.userData.partId as string;
         if (partId) {
@@ -528,7 +483,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
               lastPointSelectTime = now;
               mouseNdc.set(h.pointerX * 2 - 1, -(h.pointerY * 2 - 1));
               raycaster.setFromCamera(mouseNdc, camera);
-              const hits = raycastHeart();
+              const hits = raycaster.intersectObjects(clickableMeshes, false);
               if (hits.length > 0) {
                 const partId = hits[0].object.userData.partId as string;
                 if (partId) onSelectPartRef.current(partId);
@@ -553,7 +508,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       const exp = explodeRef.current;
       const isDissected = exp > 0.03;
       realHeartGroup.visible = !isDissected;
-      dissectHeartGroup.visible = isDissected;
 
       const selId = selectedPartRef.current;
 
@@ -561,38 +515,49 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         realHeartGroup.scale.setScalar(pulse);
         const isXray = xrayRef.current;
         for (const mat of realHeartMats) {
-          if (mat.transparent !== isXray) {
-            mat.transparent = isXray;
-            mat.opacity = isXray ? 0.32 : 1.0;
-            mat.depthWrite = !isXray;
-            mat.needsUpdate = true;
-          }
-          if (mat.emissive) {
-            mat.emissive.setHex(isXray ? 0x0891b2 : 0x000000);
-            mat.emissiveIntensity = isXray ? 0.45 : 0;
-          }
+          mat.transparent = isXray;
+          mat.opacity = isXray ? 0.32 : 1.0;
+          mat.depthWrite = !isXray;
+          mat.emissive.setHex(isXray ? 0x0891b2 : 0x000000);
+          mat.emissiveIntensity = isXray ? 0.45 : 0;
         }
-      } else {
-        for (const rec of meshRecords) {
+      }
+
+      for (const rec of meshRecords) {
+        if (isDissected) {
           rec.mesh.position.lerpVectors(
             rec.basePos,
             rec.basePos.clone().add(rec.explodeVec),
             exp
           );
-          const isChamber =
-            rec.id.includes('ventricle') || rec.id.includes('atrium') || rec.id.includes('wall');
-          const pFactor = isChamber ? pulse : 1 + (pulse - 1) * 0.35;
-          rec.mesh.scale.copy(rec.baseScale).multiplyScalar(pFactor);
+        } else {
+          rec.mesh.position.copy(rec.basePos);
+        }
 
-          const isSelected = selId === rec.id;
-          rec.outlineMesh.visible = isSelected;
-          const mats = Array.isArray(rec.mesh.material) ? rec.mesh.material : [rec.mesh.material];
-          for (const m of mats) {
-            if (m && 'emissive' in m) {
-              const stdMat = m as THREE.MeshStandardMaterial;
+        const isChamber =
+          rec.id.includes('ventricle') || rec.id.includes('atrium') || rec.id.includes('wall');
+        const pFactor = isChamber ? pulse : 1 + (pulse - 1) * 0.35;
+        rec.mesh.scale.copy(rec.baseScale).multiplyScalar(pFactor);
+
+        const isSelected = selId === rec.id;
+        const mats = Array.isArray(rec.mesh.material) ? rec.mesh.material : [rec.mesh.material];
+        for (const m of mats) {
+          if (m && 'opacity' in m) {
+            const stdMat = m as THREE.MeshStandardMaterial;
+            if (!isDissected) {
+              // Invisible raycast collider over photorealistic heart (zero dots!)
+              stdMat.transparent = true;
+              stdMat.opacity = 0;
+              stdMat.depthWrite = false;
+              stdMat.colorWrite = false;
+            } else {
+              stdMat.transparent = false;
+              stdMat.opacity = 1;
+              stdMat.depthWrite = true;
+              stdMat.colorWrite = true;
               if (isSelected) {
-                stdMat.emissive.setHex(0xfbbf24);
-                stdMat.emissiveIntensity = 0.25 + Math.sin(elapsed * 5) * 0.1;
+                stdMat.emissive.setHex(0x06b6d4);
+                stdMat.emissiveIntensity = 0.35 + Math.sin(elapsed * 5) * 0.12;
               } else {
                 stdMat.emissive.setHex(0x000000);
                 stdMat.emissiveIntensity = 0;
@@ -672,7 +637,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       return;
     }
     speakText(`${partName}. ${partSummary}`, language);
-  }, [selectedPart, partName, partSummary, voiceEnabled, language]);
+  }, [selectedPartId, voiceEnabled, language]);
   const partFunction = selectedPart
     ? language === 'en'
       ? selectedPart.functionEn
@@ -785,7 +750,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-950/70 backdrop-blur-sm">
           <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
           <span className="text-sm font-medium text-cyan-200">
-            Fotorealistik 3D Yurak yuklanmoqda... {loadPercent > 0 ? `${loadPercent}%` : ''}
+            Fotorealistik 3D Yurak yuklanmoqda...
           </span>
         </div>
       )}
