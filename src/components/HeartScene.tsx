@@ -4,12 +4,16 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HEART_PARTS } from '../data/heartData';
-import type { AppLanguage, HandState, ThemeMode } from '../types/lab';
+import type { AppLanguage, HandState, HeartClinicalMode, ThemeMode } from '../types/lab';
+import { playHeartThump } from '../utils/heartAudio';
 import { speakText, stopSpeech } from '../utils/speech';
 
 interface HeartSceneProps {
   handState: HandState;
   bpm: number;
+  clinicalMode: HeartClinicalMode;
+  xrayMode: boolean;
+  heartSoundEnabled: boolean;
   explodeAmount: number;
   onExplodeChange: (val: number) => void;
   showBloodFlow: boolean;
@@ -34,6 +38,9 @@ interface MeshRecord {
 export const HeartScene: React.FC<HeartSceneProps> = ({
   handState,
   bpm,
+  clinicalMode,
+  xrayMode,
+  heartSoundEnabled,
   explodeAmount,
   onExplodeChange,
   showBloodFlow,
@@ -59,6 +66,12 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   handRef.current = handState;
   const bpmRef = useRef(bpm);
   bpmRef.current = bpm;
+  const clinicalRef = useRef(clinicalMode);
+  clinicalRef.current = clinicalMode;
+  const xrayRef = useRef(xrayMode);
+  xrayRef.current = xrayMode;
+  const soundRef = useRef(heartSoundEnabled);
+  soundRef.current = heartSoundEnabled;
   const explodeRef = useRef(explodeAmount);
   explodeRef.current = explodeAmount;
   const bloodFlowRef = useRef(showBloodFlow);
@@ -154,6 +167,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
     const meshRecords: MeshRecord[] = [];
     const clickableMeshes: THREE.Mesh[] = [];
+    const realHeartMats: THREE.MeshStandardMaterial[] = [];
 
     const loader = new GLTFLoader();
 
@@ -183,6 +197,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
               mat.roughness = Math.min(mat.roughness ?? 0.5, 0.42);
               mat.metalness = 0.05;
               mat.needsUpdate = true;
+              realHeartMats.push(mat);
             }
           }
         });
@@ -374,15 +389,27 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       ctx.stroke();
     };
 
+    let prevPhase = 0;
+
     const animate = () => {
       animId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
 
-      const beatFreq = bpmRef.current / 60;
+      // Physiological & Arrhythmia beat modulation
+      let beatFreq = bpmRef.current / 60;
+      if (clinicalRef.current === 'arrhythmia') {
+        beatFreq *= 1 + 0.35 * Math.sin(elapsed * 2.3) + 0.2 * Math.cos(elapsed * 5.7);
+      }
       const phase = (elapsed * beatFreq) % 1;
       const lub = Math.exp(-Math.pow((phase - 0.24) / 0.055, 2)) * 0.05;
       const dub = Math.exp(-Math.pow((phase - 0.42) / 0.05, 2)) * 0.03;
       const pulse = 1 + lub + dub;
+
+      if (soundRef.current) {
+        if (prevPhase < 0.23 && phase >= 0.23) playHeartThump('lub');
+        if (prevPhase < 0.41 && phase >= 0.41) playHeartThump('dub');
+      }
+      prevPhase = phase;
 
       drawEcg(phase);
 
@@ -481,6 +508,14 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
       if (!isDissected) {
         realHeartGroup.scale.setScalar(pulse);
+        const isXray = xrayRef.current;
+        for (const mat of realHeartMats) {
+          mat.transparent = isXray;
+          mat.opacity = isXray ? 0.32 : 1.0;
+          mat.depthWrite = !isXray;
+          mat.emissive.setHex(isXray ? 0x0891b2 : 0x000000);
+          mat.emissiveIntensity = isXray ? 0.45 : 0;
+        }
       }
 
       for (const rec of meshRecords) {

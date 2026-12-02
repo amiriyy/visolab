@@ -13,18 +13,60 @@ interface AtomLabSceneProps {
   resetSignal: number;
 }
 
-const ELEMENTS: Record<AtomElementId, { protons: number; neutrons: number; shells: number[] }> = {
-  H: { protons: 1, neutrons: 0, shells: [1] },
-  He: { protons: 2, neutrons: 2, shells: [2] },
-  C: { protons: 6, neutrons: 6, shells: [2, 4] },
-  O: { protons: 8, neutrons: 8, shells: [2, 6] },
+const ELEMENTS: Record<
+  AtomElementId,
+  {
+    name: string;
+    atomicNumber: number;
+    mass: string;
+    config: string;
+    protons: number;
+    neutrons: number;
+    shells: number[];
+  }
+> = {
+  H: {
+    name: 'Vodorod (Hydrogen)',
+    atomicNumber: 1,
+    mass: '1.008 u',
+    config: '1s¹',
+    protons: 1,
+    neutrons: 0,
+    shells: [1],
+  },
+  He: {
+    name: 'Geliy (Helium)',
+    atomicNumber: 2,
+    mass: '4.0026 u',
+    config: '1s²',
+    protons: 2,
+    neutrons: 2,
+    shells: [2],
+  },
+  C: {
+    name: 'Uglerod (Carbon)',
+    atomicNumber: 6,
+    mass: '12.011 u',
+    config: '1s² 2s² 2p²',
+    protons: 6,
+    neutrons: 6,
+    shells: [2, 4],
+  },
+  O: {
+    name: 'Kislorod (Oxygen)',
+    atomicNumber: 8,
+    mass: '15.999 u',
+    config: '1s² 2s² 2p⁴',
+    protons: 8,
+    neutrons: 8,
+    shells: [2, 6],
+  },
 };
 
 export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
   handState,
   element,
   orbitSpeed,
-  onOrbitSpeedChange,
   resetSignal,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -32,8 +74,6 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
   handRef.current = handState;
   const speedRef = useRef(orbitSpeed);
   speedRef.current = orbitSpeed;
-  const onSpeedChangeRef = useRef(onOrbitSpeedChange);
-  onSpeedChangeRef.current = onOrbitSpeedChange;
 
   const rootRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -77,8 +117,8 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
     controls.dampingFactor = 0.07;
     controlsRef.current = controls;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
-    const pLight = new THREE.PointLight(0x38bdf8, 3, 20);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+    const pLight = new THREE.PointLight(0x38bdf8, 3.5, 20);
     pLight.position.set(3, 4, 4);
     scene.add(pLight);
 
@@ -87,13 +127,12 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
     scene.add(root);
     rootRef.current = root;
 
-    // Build atom based on element
     const cfg = ELEMENTS[element];
-    const nucleonGeo = new THREE.SphereGeometry(0.18, 20, 20);
+    const nucleonGeo = new THREE.SphereGeometry(0.18, 22, 22);
     const protonMat = new THREE.MeshStandardMaterial({
       color: 0xf43f5e,
-      emissive: 0x881337,
-      roughness: 0.25,
+      emissive: 0x9f1239,
+      roughness: 0.22,
     });
     const neutronMat = new THREE.MeshStandardMaterial({
       color: 0x94a3b8,
@@ -117,11 +156,30 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
       root.add(m);
     }
 
+    // Nucleus glowing energy aura
+    const aura = new THREE.Mesh(
+      new THREE.SphereGeometry(0.58, 24, 24),
+      new THREE.MeshBasicMaterial({
+        color: 0xf43f5e,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.BackSide,
+      })
+    );
+    root.add(aura);
+
     const electronGeo = new THREE.SphereGeometry(0.09, 16, 16);
+    const trailGeo = new THREE.SphereGeometry(0.055, 10, 10);
     const electronMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const trailMat = new THREE.MeshBasicMaterial({
+      color: 0x38bdf8,
+      transparent: true,
+      opacity: 0.4,
+    });
+
     const electrons: {
       mesh: THREE.Mesh;
-      ringGroup: THREE.Group;
+      trails: THREE.Mesh[];
       radius: number;
       angleOffset: number;
       speedMul: number;
@@ -137,16 +195,25 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
       const orbitMat = new THREE.MeshBasicMaterial({
         color: 0x38bdf8,
         transparent: true,
-        opacity: 0.35,
+        opacity: 0.38,
       });
       ringGroup.add(new THREE.Mesh(orbitGeo, orbitMat));
 
       for (let e = 0; e < count; e++) {
         const em = new THREE.Mesh(electronGeo, electronMat);
         ringGroup.add(em);
+
+        const trails: THREE.Mesh[] = [];
+        for (let t = 0; t < 4; t++) {
+          const tm = new THREE.Mesh(trailGeo, trailMat);
+          tm.scale.setScalar(1 - t * 0.2);
+          ringGroup.add(tm);
+          trails.push(tm);
+        }
+
         electrons.push({
           mesh: em,
-          ringGroup,
+          trails,
           radius,
           angleOffset: (e / count) * Math.PI * 2,
           speedMul: 1.6 / (shellIdx + 1),
@@ -177,6 +244,10 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
       for (const el of electrons) {
         const angle = el.angleOffset + elapsed * speedRef.current * el.speedMul;
         el.mesh.position.set(Math.cos(angle) * el.radius, Math.sin(angle) * el.radius, 0);
+        el.trails.forEach((tm, ti) => {
+          const ta = angle - (ti + 1) * 0.11;
+          tm.position.set(Math.cos(ta) * el.radius, Math.sin(ta) * el.radius, 0);
+        });
       }
 
       const h = handRef.current;
@@ -245,5 +316,24 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
     };
   }, [element]);
 
-  return <div ref={containerRef} className="relative h-full w-full cursor-grab active:cursor-grabbing" />;
+  const info = ELEMENTS[element];
+
+  return (
+    <div ref={containerRef} className="relative h-full w-full cursor-grab active:cursor-grabbing">
+      {/* Compact Element Card */}
+      <div className="pointer-events-none fixed left-4 top-4 z-20 rounded-2xl border border-amber-400/30 bg-slate-950/80 px-4 py-3 text-xs text-slate-200 backdrop-blur-xl">
+        <div className="flex items-baseline gap-2">
+          <span className="text-2xl font-black text-amber-400">{element}</span>
+          <span className="font-bold text-white">{info.name}</span>
+        </div>
+        <div className="mt-1.5 flex gap-3 text-[11px] text-slate-300">
+          <span>Z = {info.atomicNumber}</span>
+          <span>•</span>
+          <span>{info.mass}</span>
+          <span>•</span>
+          <span className="font-mono text-cyan-300">{info.config}</span>
+        </div>
+      </div>
+    </div>
+  );
 };

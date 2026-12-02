@@ -38,6 +38,7 @@ import type {
   CameraQuality,
   HandControlMode,
   HandState,
+  HeartClinicalMode,
   LabType,
   ThemeMode,
   UserProfile,
@@ -95,11 +96,25 @@ export function App() {
   const [resetSignal, setResetSignal] = useState(0);
   // Heart
   const [bpm, setBpm] = useState(72);
+  const [clinicalMode, setClinicalMode] = useState<HeartClinicalMode>('normal');
+  const [xrayMode, setXrayMode] = useState(false);
+  const [heartSoundEnabled, setHeartSoundEnabled] = useState(false);
   const [explodeAmount, setExplodeAmount] = useState(0);
   const [showBloodFlow, setShowBloodFlow] = useState(true);
   const [showEcg, setShowEcg] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
+  const [learnedParts, setLearnedParts] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem('visolab_learned');
+      return saved ? (JSON.parse(saved) as string[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [bestExamScore, setBestExamScore] = useState<number>(() => {
+    return Number(localStorage.getItem('visolab_best_exam') || 0);
+  });
   // 3D Practical Exam
   const EXAM_TARGETS = [
     'left-ventricle',
@@ -150,11 +165,21 @@ export function App() {
 
   const handleSelectPart = (partId: string | null) => {
     setSelectedPartId(partId);
+    if (partId && !learnedParts.includes(partId)) {
+      const next = [...learnedParts, partId];
+      setLearnedParts(next);
+      localStorage.setItem('visolab_learned', JSON.stringify(next));
+    }
     if (examActive && partId) {
       const targetId = EXAM_TARGETS[examStep];
       if (partId === targetId) {
         setExamFeedback('correct');
-        setExamScore((s) => s + 1);
+        const nextScore = examScore + 1;
+        setExamScore(nextScore);
+        if (nextScore > bestExamScore) {
+          setBestExamScore(nextScore);
+          localStorage.setItem('visolab_best_exam', String(nextScore));
+        }
         setTimeout(() => {
           setExamFeedback(null);
           if (examStep + 1 < EXAM_TARGETS.length) {
@@ -232,6 +257,9 @@ export function App() {
           <HeartScene
             handState={handState}
             bpm={bpm}
+            clinicalMode={clinicalMode}
+            xrayMode={xrayMode}
+            heartSoundEnabled={heartSoundEnabled}
             explodeAmount={explodeAmount}
             onExplodeChange={setExplodeAmount}
             showBloodFlow={showBloodFlow}
@@ -460,6 +488,35 @@ export function App() {
           {activeLab === 'heart' && (
             <div className="space-y-3 text-xs">
               <div>
+                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Klinik Holat
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {[
+                    { id: 'normal', label: 'Normal (72)', bpm: 72 },
+                    { id: 'sport', label: 'Sport (135)', bpm: 135 },
+                    { id: 'sleep', label: 'Uyqu (52)', bpm: 52 },
+                    { id: 'arrhythmia', label: 'Aritmiya', bpm: 88 },
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      onClick={() => {
+                        setClinicalMode(m.id as HeartClinicalMode);
+                        setBpm(m.bpm);
+                      }}
+                      className={`rounded-lg border py-1.5 font-semibold transition ${
+                        clinicalMode === m.id
+                          ? 'border-rose-400 bg-rose-500/20 text-rose-200'
+                          : 'border-slate-700 text-slate-400'
+                      }`}
+                    >
+                      {m.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
                 <div className="mb-1 flex justify-between">
                   <span className="flex items-center gap-1.5 font-semibold text-rose-400">
                     <Activity className="h-3.5 w-3.5" /> Yurak urishi
@@ -491,10 +548,30 @@ export function App() {
                 />
               </div>
 
-              <div className="flex gap-2 pt-1">
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  onClick={() => setXrayMode((v) => !v)}
+                  className={`rounded-xl border py-2 font-semibold transition ${
+                    xrayMode
+                      ? 'border-cyan-400 bg-cyan-500/25 text-cyan-200'
+                      : 'border-slate-700 text-slate-400'
+                  }`}
+                >
+                  🩻 Rentgen (X-Ray)
+                </button>
+                <button
+                  onClick={() => setHeartSoundEnabled((v) => !v)}
+                  className={`rounded-xl border py-2 font-semibold transition ${
+                    heartSoundEnabled
+                      ? 'border-rose-400 bg-rose-500/25 text-rose-200'
+                      : 'border-slate-700 text-slate-400'
+                  }`}
+                >
+                  💓 Yurak Tovushi
+                </button>
                 <button
                   onClick={() => setShowBloodFlow((v) => !v)}
-                  className={`flex-1 rounded-xl border py-2 font-semibold transition ${
+                  className={`rounded-xl border py-2 font-semibold transition ${
                     showBloodFlow
                       ? 'border-cyan-400/50 bg-cyan-500/20 text-cyan-300'
                       : 'border-slate-700 text-slate-400'
@@ -504,7 +581,7 @@ export function App() {
                 </button>
                 <button
                   onClick={() => setShowEcg((v) => !v)}
-                  className={`flex-1 rounded-xl border py-2 font-semibold transition ${
+                  className={`rounded-xl border py-2 font-semibold transition ${
                     showEcg
                       ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-300'
                       : 'border-slate-700 text-slate-400'
@@ -668,27 +745,39 @@ export function App() {
               : 'border-slate-300 bg-white/95 text-slate-900'
           }`}
         >
-          {/* Profile Summary */}
-          <div className="flex items-center justify-between border-b border-slate-700/50 pb-3">
-            <div className="flex items-center gap-2.5">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-400">
-                <User className="h-4 w-4" />
+          {/* Profile Summary + Progress */}
+          <div className="border-b border-slate-700/50 pb-3 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/20 text-cyan-400">
+                  <User className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold">{user?.name}</p>
+                  <p className="text-[10px] text-slate-400">{user?.email}</p>
+                </div>
               </div>
-              <div>
-                <p className="text-xs font-bold">{user?.name}</p>
-                <p className="text-[10px] text-slate-400">{user?.email}</p>
+              <button
+                onClick={() => {
+                  setMenuOpen(false);
+                  setInLab(false);
+                }}
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-rose-400"
+                title="Bosh sahifaga qaytish"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+              <div className="rounded-lg bg-slate-950/60 px-2.5 py-1.5">
+                <span className="text-slate-400">O‘rganildi: </span>
+                <span className="font-bold text-cyan-300">{learnedParts.length} / 11</span>
+              </div>
+              <div className="rounded-lg bg-slate-950/60 px-2.5 py-1.5">
+                <span className="text-slate-400">Imtihon: </span>
+                <span className="font-bold text-amber-300">{bestExamScore} / 5</span>
               </div>
             </div>
-            <button
-              onClick={() => {
-                setMenuOpen(false);
-                setInLab(false);
-              }}
-              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-800 hover:text-rose-400"
-              title="Bosh sahifaga qaytish"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
           </div>
 
           {/* 4 Labs Selector */}

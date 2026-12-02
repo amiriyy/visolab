@@ -4,6 +4,8 @@ export type HandControlMode = 'single' | 'dual';
 
 export type LabType = 'heart' | 'math' | 'atom' | 'solar';
 
+export type HeartClinicalMode = 'normal' | 'sport' | 'sleep' | 'arrhythmia';
+
 export type AppLanguage = 'uz' | 'en' | 'ru';
 
 export type ThemeMode = 'dark' | 'light';
