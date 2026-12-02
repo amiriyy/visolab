@@ -30,6 +30,7 @@ interface HeartSceneProps {
 interface MeshRecord {
   id: string;
   mesh: THREE.Mesh;
+  outlineMesh: THREE.Mesh;
   basePos: THREE.Vector3;
   explodeVec: THREE.Vector3;
   baseScale: THREE.Vector3;
@@ -271,9 +272,21 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
           if (dir.lengthSq() < 0.0001) dir.set(0, 0.2, 0.2);
           dir.normalize().multiplyScalar(0.55 / scale);
 
+          const outlineMat = new THREE.MeshBasicMaterial({
+            color: 0xfbbf24,
+            wireframe: true,
+            transparent: true,
+            opacity: 0.55,
+          });
+          const outlineMesh = new THREE.Mesh(mesh.geometry, outlineMat);
+          outlineMesh.visible = false;
+          outlineMesh.scale.setScalar(1.015);
+          mesh.add(outlineMesh);
+
           meshRecords.push({
             id: mesh.name,
             mesh,
+            outlineMesh,
             basePos: mesh.position.clone(),
             explodeVec: dir,
             baseScale: mesh.scale.clone(),
@@ -559,6 +572,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         rec.mesh.scale.copy(rec.baseScale).multiplyScalar(pFactor);
 
         const isSelected = selId === rec.id;
+        rec.outlineMesh.visible = isSelected;
         const mats = Array.isArray(rec.mesh.material) ? rec.mesh.material : [rec.mesh.material];
         for (const m of mats) {
           if (m && 'opacity' in m) {
@@ -575,8 +589,8 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
               stdMat.depthWrite = true;
               stdMat.colorWrite = true;
               if (isSelected) {
-                stdMat.emissive.setHex(0x06b6d4);
-                stdMat.emissiveIntensity = 0.35 + Math.sin(elapsed * 5) * 0.12;
+                stdMat.emissive.setHex(0xfbbf24);
+                stdMat.emissiveIntensity = 0.25 + Math.sin(elapsed * 5) * 0.1;
               } else {
                 stdMat.emissive.setHex(0x000000);
                 stdMat.emissiveIntensity = 0;

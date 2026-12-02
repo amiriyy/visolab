@@ -408,8 +408,22 @@ export function App() {
         </div>
       )}
 
-      {/* Bottom-Right Floating Action Buttons: Snapshot, Reset, Tools & Unified Menu */}
+      {/* Bottom-Right Floating Action Buttons: Explode, Snapshot, Reset, Tools & Unified Menu */}
       <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2">
+        {activeLab === 'heart' && (
+          <button
+            onClick={() => setExplodeAmount((v) => (v > 0.05 ? 0 : 0.85))}
+            className={`flex h-11 items-center gap-1.5 rounded-2xl border px-3.5 text-xs font-bold shadow-xl backdrop-blur-xl transition ${
+              explodeAmount > 0.05
+                ? 'border-amber-400 bg-amber-400 text-slate-950'
+                : isDark
+                  ? 'border-slate-700/70 bg-slate-900/80 text-slate-100 hover:border-amber-400/60'
+                  : 'border-slate-300 bg-white/85 text-slate-900 hover:border-amber-500'
+            }`}
+          >
+            <span>{explodeAmount > 0.05 ? '🧩 Yig‘ish' : '🧩 Ajratish'}</span>
+          </button>
+        )}
         <button
           onClick={handleSnapshot}
           title="Rasmga olish (PNG)"

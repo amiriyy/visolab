@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -28,9 +28,9 @@ const PLANETS: PlanetData[] = [
   {
     id: 'mercury',
     name: 'Merkuriy',
-    radius: 0.11,
-    dist: 1.35,
-    speed: 1.6,
+    radius: 0.13,
+    dist: 1.4,
+    speed: 1.5,
     type: 'mercury',
     distanceAu: '57.9 mln km',
     period: '88 kun',
@@ -40,9 +40,9 @@ const PLANETS: PlanetData[] = [
   {
     id: 'venus',
     name: 'Venera',
-    radius: 0.17,
-    dist: 1.85,
-    speed: 1.2,
+    radius: 0.19,
+    dist: 1.95,
+    speed: 1.15,
     type: 'venus',
     distanceAu: '108.2 mln km',
     period: '225 kun',
@@ -52,9 +52,9 @@ const PLANETS: PlanetData[] = [
   {
     id: 'earth',
     name: 'Yer',
-    radius: 0.2,
-    dist: 2.45,
-    speed: 0.95,
+    radius: 0.22,
+    dist: 2.55,
+    speed: 0.92,
     type: 'earth',
     distanceAu: '149.6 mln km (1 AU)',
     period: '365.25 kun',
@@ -64,9 +64,9 @@ const PLANETS: PlanetData[] = [
   {
     id: 'mars',
     name: 'Mars',
-    radius: 0.14,
-    dist: 3.05,
-    speed: 0.78,
+    radius: 0.16,
+    dist: 3.15,
+    speed: 0.74,
     type: 'mars',
     distanceAu: '227.9 mln km',
     period: '687 kun',
@@ -76,9 +76,9 @@ const PLANETS: PlanetData[] = [
   {
     id: 'jupiter',
     name: 'Yupiter',
-    radius: 0.4,
-    dist: 4.0,
-    speed: 0.48,
+    radius: 0.42,
+    dist: 4.1,
+    speed: 0.46,
     type: 'jupiter',
     distanceAu: '778.5 mln km',
     period: '11.86 yil',
@@ -88,9 +88,9 @@ const PLANETS: PlanetData[] = [
   {
     id: 'saturn',
     name: 'Saturn',
-    radius: 0.33,
-    dist: 5.1,
-    speed: 0.35,
+    radius: 0.35,
+    dist: 5.2,
+    speed: 0.34,
     type: 'saturn',
     distanceAu: '1.43 mlrd km',
     period: '29.45 yil',
@@ -101,87 +101,107 @@ const PLANETS: PlanetData[] = [
 
 function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasTexture {
   const c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
+  c.width = 1024;
+  c.height = 512;
   const ctx = c.getContext('2d')!;
 
   if (type === 'sun') {
-    const grad = ctx.createLinearGradient(0, 0, 512, 256);
+    const grad = ctx.createLinearGradient(0, 0, 1024, 512);
     grad.addColorStop(0, '#f59e0b');
     grad.addColorStop(0.5, '#fbbf24');
     grad.addColorStop(1, '#ea580c');
     ctx.fillStyle = grad;
-    ctx.fillRect(0, 0, 512, 256);
-    for (let i = 0; i < 180; i++) {
-      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,200,0.22)' : 'rgba(194,65,12,0.2)';
+    ctx.fillRect(0, 0, 1024, 512);
+    for (let i = 0; i < 350; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,200,0.2)' : 'rgba(194,65,12,0.22)';
       ctx.beginPath();
-      ctx.arc(Math.random() * 512, Math.random() * 256, 4 + Math.random() * 18, 0, Math.PI * 2);
+      ctx.arc(Math.random() * 1024, Math.random() * 512, 6 + Math.random() * 28, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (type === 'earth') {
-    ctx.fillStyle = '#0c4a6e';
-    ctx.fillRect(0, 0, 512, 256);
-    // Continents
-    ctx.fillStyle = '#15803d';
-    for (let i = 0; i < 32; i++) {
+    const ocean = ctx.createLinearGradient(0, 0, 0, 512);
+    ocean.addColorStop(0, '#075985');
+    ocean.addColorStop(0.5, '#0369a1');
+    ocean.addColorStop(1, '#075985');
+    ctx.fillStyle = ocean;
+    ctx.fillRect(0, 0, 1024, 512);
+
+    // Continents with coastal shading
+    for (let i = 0; i < 55; i++) {
+      const cx = Math.random() * 1024;
+      const cy = 70 + Math.random() * 372;
+      const rx = 22 + Math.random() * 75;
+      const ry = 14 + Math.random() * 44;
+      ctx.fillStyle = i % 3 === 0 ? '#166534' : i % 3 === 1 ? '#15803d' : '#854d0e';
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Polar ice caps
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.9)';
+    ctx.fillRect(0, 0, 1024, 34);
+    ctx.fillRect(0, 478, 1024, 34);
+    // Swirl clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.26)';
+    for (let i = 0; i < 95; i++) {
       ctx.beginPath();
       ctx.ellipse(
+        Math.random() * 1024,
         Math.random() * 512,
-        40 + Math.random() * 176,
-        15 + Math.random() * 45,
-        10 + Math.random() * 25,
-        Math.random() * Math.PI,
+        28 + Math.random() * 90,
+        4 + Math.random() * 10,
+        0.1,
         0,
         Math.PI * 2
       );
       ctx.fill();
     }
-    // Polar ice caps
-    ctx.fillStyle = 'rgba(241, 245, 249, 0.85)';
-    ctx.fillRect(0, 0, 512, 16);
-    ctx.fillRect(0, 240, 512, 16);
-    // Clouds
-    ctx.fillStyle = 'rgba(255,255,255,0.24)';
-    for (let i = 0; i < 45; i++) {
-      ctx.fillRect(Math.random() * 512, Math.random() * 256, 30 + Math.random() * 60, 4);
-    }
   } else if (type === 'jupiter') {
-    const bands = ['#d97706', '#fde68a', '#b45309', '#f59e0b', '#fef3c7', '#92400e'];
-    for (let y = 0; y < 256; y += 14) {
-      ctx.fillStyle = bands[(y / 14) % bands.length];
-      ctx.fillRect(0, y, 512, 15);
+    const bands = ['#d97706', '#fde68a', '#9a3412', '#f59e0b', '#fef3c7', '#7c2d12', '#fbbf24'];
+    for (let y = 0; y < 512; y += 22) {
+      ctx.fillStyle = bands[(y / 22) % bands.length];
+      ctx.fillRect(0, y, 1024, 24);
     }
+    // Great Red Spot
     ctx.fillStyle = '#dc2626';
     ctx.beginPath();
-    ctx.ellipse(320, 155, 26, 15, 0, 0, Math.PI * 2);
+    ctx.ellipse(640, 310, 56, 30, 0, 0, Math.PI * 2);
     ctx.fill();
+    ctx.strokeStyle = '#fef3c7';
+    ctx.lineWidth = 4;
+    ctx.stroke();
   } else if (type === 'saturn') {
     const bands = ['#eab308', '#fef08a', '#ca8a04', '#fde047', '#a16207'];
-    for (let y = 0; y < 256; y += 16) {
-      ctx.fillStyle = bands[(y / 16) % bands.length];
-      ctx.fillRect(0, y, 512, 17);
+    for (let y = 0; y < 512; y += 24) {
+      ctx.fillStyle = bands[(y / 24) % bands.length];
+      ctx.fillRect(0, y, 1024, 26);
     }
   } else if (type === 'mars') {
     ctx.fillStyle = '#b91c1c';
-    ctx.fillRect(0, 0, 512, 256);
-    ctx.fillStyle = 'rgba(124, 45, 18, 0.45)';
-    for (let i = 0; i < 50; i++) {
+    ctx.fillRect(0, 0, 1024, 512);
+    for (let i = 0; i < 120; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(124, 45, 18, 0.45)' : 'rgba(251, 146, 60, 0.18)';
       ctx.beginPath();
-      ctx.arc(Math.random() * 512, Math.random() * 256, 6 + Math.random() * 22, 0, Math.PI * 2);
+      ctx.arc(Math.random() * 1024, Math.random() * 512, 8 + Math.random() * 38, 0, Math.PI * 2);
       ctx.fill();
     }
+    ctx.fillStyle = 'rgba(248, 250, 252, 0.7)';
+    ctx.fillRect(0, 0, 1024, 18);
+    ctx.fillRect(0, 494, 1024, 18);
   } else {
     ctx.fillStyle = type === 'venus' ? '#d97706' : '#64748b';
-    ctx.fillRect(0, 0, 512, 256);
-    ctx.fillStyle = 'rgba(255,255,255,0.12)';
-    for (let i = 0; i < 60; i++) {
+    ctx.fillRect(0, 0, 1024, 512);
+    for (let i = 0; i < 140; i++) {
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.22)';
       ctx.beginPath();
-      ctx.arc(Math.random() * 512, Math.random() * 256, 3 + Math.random() * 14, 0, Math.PI * 2);
+      ctx.arc(Math.random() * 1024, Math.random() * 512, 4 + Math.random() * 24, 0, Math.PI * 2);
       ctx.fill();
     }
   }
 
-  return new THREE.CanvasTexture(c);
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  return tex;
 }
 
 export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
@@ -196,19 +216,23 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
   const handRef = useRef(handState);
   const timeRef = useRef(timeScale);
   const onTimeChangeRef = useRef(onTimeScaleChange);
+  const selectedRef = useRef<PlanetData | null>(selectedPlanet);
 
   useEffect(() => {
     handRef.current = handState;
     timeRef.current = timeScale;
     onTimeChangeRef.current = onTimeScaleChange;
-  }, [handState, timeScale, onTimeScaleChange]);
+    selectedRef.current = selectedPlanet;
+  }, [handState, timeScale, onTimeScaleChange, selectedPlanet]);
 
   const rootRef = useRef<THREE.Group | null>(null);
+  const focusGroupRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
 
   useEffect(() => {
     if (resetSignal === 0) return;
+    setSelectedPlanet(null);
     if (rootRef.current) rootRef.current.rotation.set(0.35, 0, 0);
     if (cameraRef.current && controlsRef.current) {
       cameraRef.current.position.set(0, 4.2, 9.6);
@@ -216,6 +240,59 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
       controlsRef.current.update();
     }
   }, [resetSignal]);
+
+  // Rebuild Google-Earth-style single-planet focus mesh when selectedPlanet changes
+  useEffect(() => {
+    const focusGroup = focusGroupRef.current;
+    if (!focusGroup) return;
+    while (focusGroup.children.length > 0) {
+      focusGroup.remove(focusGroup.children[0]);
+    }
+    if (!selectedPlanet) return;
+
+    const planetSphere = new THREE.Mesh(
+      new THREE.SphereGeometry(1.45, 64, 64),
+      new THREE.MeshStandardMaterial({
+        map: createPlanetTexture(selectedPlanet.type),
+        roughness: 0.55,
+        metalness: 0.05,
+      })
+    );
+    focusGroup.add(planetSphere);
+
+    if (selectedPlanet.type === 'earth') {
+      const atmo = new THREE.Mesh(
+        new THREE.SphereGeometry(1.53, 48, 48),
+        new THREE.MeshBasicMaterial({
+          color: 0x38bdf8,
+          transparent: true,
+          opacity: 0.2,
+          side: THREE.BackSide,
+        })
+      );
+      focusGroup.add(atmo);
+    }
+
+    if (selectedPlanet.type === 'saturn') {
+      const sRing = new THREE.Mesh(
+        new THREE.RingGeometry(1.85, 3.05, 96),
+        new THREE.MeshBasicMaterial({
+          color: 0xfde68a,
+          transparent: true,
+          opacity: 0.72,
+          side: THREE.DoubleSide,
+        })
+      );
+      sRing.rotation.x = Math.PI / 2.35;
+      focusGroup.add(sRing);
+    }
+
+    if (cameraRef.current && controlsRef.current) {
+      cameraRef.current.position.set(0, 0.4, 4.4);
+      controlsRef.current.target.set(0, 0, 0);
+      controlsRef.current.update();
+    }
+  }, [selectedPlanet]);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -245,9 +322,12 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
     controls.dampingFactor = 0.07;
     controlsRef.current = controls;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.4));
-    const sunLight = new THREE.PointLight(0xfff7ed, 4.5, 40);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const sunLight = new THREE.PointLight(0xfff7ed, 4.5, 45);
     scene.add(sunLight);
+    const focusKey = new THREE.DirectionalLight(0xffffff, 1.4);
+    focusKey.position.set(4, 3, 5);
+    scene.add(focusKey);
 
     // 2,000-star field
     const starPositions = new Float32Array(2000 * 3);
@@ -264,6 +344,12 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
     root.rotation.set(0.35, 0, 0);
     scene.add(root);
     rootRef.current = root;
+
+    // Dedicated Google Earth-style Focus Group
+    const focusGroup = new THREE.Group();
+    focusGroup.visible = false;
+    scene.add(focusGroup);
+    focusGroupRef.current = focusGroup;
 
     // Sun + Corona Glow
     const sun = new THREE.Mesh(
@@ -306,7 +392,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
         new THREE.SphereGeometry(p.radius, 32, 32),
         new THREE.MeshStandardMaterial({
           map: createPlanetTexture(p.type),
-          roughness: 0.65,
+          roughness: 0.6,
         })
       );
       sphere.userData.planet = p;
@@ -347,6 +433,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
     const raycaster = new THREE.Raycaster();
     const mouseNdc = new THREE.Vector2();
     const handlePointerDown = (e: PointerEvent) => {
+      if (selectedRef.current) return;
       const rect = renderer.domElement.getBoundingClientRect();
       mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -383,11 +470,23 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
       lastTime = now;
       simTime += dt * timeRef.current;
 
-      sun.rotation.y += 0.003;
-      for (const pn of planetNodes) {
-        const a = pn.offset + simTime * pn.data.speed;
-        pn.group.position.set(Math.cos(a) * pn.data.dist, 0, Math.sin(a) * pn.data.dist);
-        pn.sphere.rotation.y += 0.012;
+      const isFocused = Boolean(selectedRef.current);
+      root.visible = !isFocused;
+      focusGroup.visible = isFocused;
+      sunLight.visible = !isFocused;
+      focusKey.visible = isFocused;
+
+      const activeTarget = isFocused ? focusGroup : root;
+
+      if (isFocused) {
+        focusGroup.rotation.y += 0.0025;
+      } else {
+        sun.rotation.y += 0.003;
+        for (const pn of planetNodes) {
+          const a = pn.offset + simTime * pn.data.speed;
+          pn.group.position.set(Math.cos(a) * pn.data.dist, 0, Math.sin(a) * pn.data.dist);
+          pn.sphere.rotation.y += 0.012;
+        }
       }
 
       const h = handRef.current;
@@ -409,10 +508,14 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
           prevHandY = h.y;
           prevTwoDist = h.twoHandDistance;
 
-          root.rotation.y += dx * 4.0;
-          root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 2.8, -0.6, 1.3);
+          activeTarget.rotation.y += dx * 4.0;
+          activeTarget.rotation.x = THREE.MathUtils.clamp(
+            activeTarget.rotation.x + dy * 2.8,
+            -0.9,
+            1.3
+          );
           if (dDist !== 0) {
-            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 10, 4, 16);
+            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 10, 2.5, 16);
           }
           wasPinching = false;
         } else {
@@ -429,10 +532,14 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
             prevHandY = h.y;
 
             if (h.gesture === 'ZOOM') {
-              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 11, 4, 16);
+              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 11, 2.5, 16);
             } else {
-              root.rotation.y += dx * 4.5;
-              root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.0, -0.6, 1.3);
+              activeTarget.rotation.y += dx * 4.5;
+              activeTarget.rotation.x = THREE.MathUtils.clamp(
+                activeTarget.rotation.x + dy * 3.0,
+                -0.9,
+                1.3
+              );
             }
           } else {
             wasPinching = false;
@@ -461,12 +568,21 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
     };
   }, []);
 
+  const exitFocus = () => {
+    setSelectedPlanet(null);
+    if (cameraRef.current && controlsRef.current) {
+      cameraRef.current.position.set(0, 4.2, 9.6);
+      controlsRef.current.target.set(0, 0, 0);
+      controlsRef.current.update();
+    }
+  };
+
   return (
     <div ref={containerRef} className="relative h-full w-full cursor-grab active:cursor-grabbing">
       {selectedPlanet && (
-        <div className="pointer-events-auto fixed left-4 top-4 z-30 w-72 rounded-2xl border border-indigo-400/40 bg-slate-950/88 p-4 text-slate-100 shadow-2xl backdrop-blur-xl">
+        <div className="pointer-events-auto fixed left-4 top-4 z-30 w-72 rounded-2xl border border-indigo-400/40 bg-slate-950/90 p-4 text-slate-100 shadow-2xl backdrop-blur-xl">
           <button
-            onClick={() => setSelectedPlanet(null)}
+            onClick={exitFocus}
             className="absolute right-2.5 top-2.5 rounded-lg p-1 text-slate-400 hover:text-white"
           >
             <X className="h-4 w-4" />
@@ -486,6 +602,13 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
           <p className="mt-2.5 rounded-xl bg-slate-900 p-2.5 text-[11px] text-cyan-200">
             💡 {selectedPlanet.fact}
           </p>
+          <button
+            onClick={exitFocus}
+            className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-xl bg-cyan-500/20 border border-cyan-400/40 py-2 text-xs font-bold text-cyan-200 hover:bg-cyan-500/30"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            Quyosh tizimiga qaytish
+          </button>
         </div>
       )}
     </div>
