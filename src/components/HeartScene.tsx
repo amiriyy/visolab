@@ -176,9 +176,9 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     const realHeartGroup = new THREE.Group();
     heartRoot.add(realHeartGroup);
 
-    // Group 2: 11-Part Dissection Heart (heart.glb) — invisible collider when intact, visible when exploded
+    // Group 2: 11-Part Dissection Heart (heart.glb) — hidden when intact (0 GPU cost!), temporarily enabled for raycast
     const dissectHeartGroup = new THREE.Group();
-    dissectHeartGroup.visible = true;
+    dissectHeartGroup.visible = false;
     heartRoot.add(dissectHeartGroup);
 
     const meshRecords: MeshRecord[] = [];
@@ -338,12 +338,21 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     const raycaster = new THREE.Raycaster();
     const mouseNdc = new THREE.Vector2();
 
+    const raycastHeart = () => {
+      const prevVis = dissectHeartGroup.visible;
+      dissectHeartGroup.visible = true;
+      dissectHeartGroup.updateMatrixWorld(true);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      dissectHeartGroup.visible = prevVis;
+      return hits;
+    };
+
     const handlePointerDown = (e: PointerEvent) => {
       const rect = renderer.domElement.getBoundingClientRect();
       mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouseNdc, camera);
-      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      const hits = raycastHeart();
       if (hits.length > 0) {
         const partId = hits[0].object.userData.partId as string;
         if (partId) onSelectPartRef.current(partId);
@@ -354,7 +363,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(mouseNdc, camera);
-      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      const hits = raycastHeart();
       if (hits.length > 0) {
         const partId = hits[0].object.userData.partId as string;
         if (partId) {
@@ -519,7 +528,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
               lastPointSelectTime = now;
               mouseNdc.set(h.pointerX * 2 - 1, -(h.pointerY * 2 - 1));
               raycaster.setFromCamera(mouseNdc, camera);
-              const hits = raycaster.intersectObjects(clickableMeshes, false);
+              const hits = raycastHeart();
               if (hits.length > 0) {
                 const partId = hits[0].object.userData.partId as string;
                 if (partId) onSelectPartRef.current(partId);
@@ -544,6 +553,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       const exp = explodeRef.current;
       const isDissected = exp > 0.03;
       realHeartGroup.visible = !isDissected;
+      dissectHeartGroup.visible = isDissected;
 
       const selId = selectedPartRef.current;
 
@@ -551,49 +561,35 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         realHeartGroup.scale.setScalar(pulse);
         const isXray = xrayRef.current;
         for (const mat of realHeartMats) {
-          mat.transparent = isXray;
-          mat.opacity = isXray ? 0.32 : 1.0;
-          mat.depthWrite = !isXray;
+          if (mat.transparent !== isXray) {
+            mat.transparent = isXray;
+            mat.opacity = isXray ? 0.32 : 1.0;
+            mat.depthWrite = !isXray;
+            mat.needsUpdate = true;
+          }
           if (mat.emissive) {
             mat.emissive.setHex(isXray ? 0x0891b2 : 0x000000);
             mat.emissiveIntensity = isXray ? 0.45 : 0;
           }
         }
-      }
-
-      for (const rec of meshRecords) {
-        if (isDissected) {
+      } else {
+        for (const rec of meshRecords) {
           rec.mesh.position.lerpVectors(
             rec.basePos,
             rec.basePos.clone().add(rec.explodeVec),
             exp
           );
-        } else {
-          rec.mesh.position.copy(rec.basePos);
-        }
+          const isChamber =
+            rec.id.includes('ventricle') || rec.id.includes('atrium') || rec.id.includes('wall');
+          const pFactor = isChamber ? pulse : 1 + (pulse - 1) * 0.35;
+          rec.mesh.scale.copy(rec.baseScale).multiplyScalar(pFactor);
 
-        const isChamber =
-          rec.id.includes('ventricle') || rec.id.includes('atrium') || rec.id.includes('wall');
-        const pFactor = isChamber ? pulse : 1 + (pulse - 1) * 0.35;
-        rec.mesh.scale.copy(rec.baseScale).multiplyScalar(pFactor);
-
-        const isSelected = selId === rec.id;
-        rec.outlineMesh.visible = isSelected;
-        const mats = Array.isArray(rec.mesh.material) ? rec.mesh.material : [rec.mesh.material];
-        for (const m of mats) {
-          if (m && 'opacity' in m) {
-            const stdMat = m as THREE.MeshStandardMaterial;
-            if (!isDissected) {
-              // Invisible raycast collider over photorealistic heart (zero dots!)
-              stdMat.transparent = true;
-              stdMat.opacity = 0;
-              stdMat.depthWrite = false;
-              stdMat.colorWrite = false;
-            } else {
-              stdMat.transparent = false;
-              stdMat.opacity = 1;
-              stdMat.depthWrite = true;
-              stdMat.colorWrite = true;
+          const isSelected = selId === rec.id;
+          rec.outlineMesh.visible = isSelected;
+          const mats = Array.isArray(rec.mesh.material) ? rec.mesh.material : [rec.mesh.material];
+          for (const m of mats) {
+            if (m && 'emissive' in m) {
+              const stdMat = m as THREE.MeshStandardMaterial;
               if (isSelected) {
                 stdMat.emissive.setHex(0xfbbf24);
                 stdMat.emissiveIntensity = 0.25 + Math.sin(elapsed * 5) * 0.1;

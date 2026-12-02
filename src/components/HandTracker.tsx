@@ -327,7 +327,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
             }
 
             const ctx = canvas.getContext('2d');
-            if (ctx && vid.currentTime !== lastVideoTime && now - lastDetectTime >= 33) {
+            if (ctx && vid.currentTime !== lastVideoTime && now - lastDetectTime >= 50) {
               lastVideoTime = vid.currentTime;
               lastDetectTime = now;
               ctx.clearRect(0, 0, canvas.width, canvas.height);
