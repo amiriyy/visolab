@@ -1,9 +1,10 @@
-import { Loader2 } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import type { HandState } from '../types/lab';
+import { HEART_PARTS } from '../data/heartData';
+import type { AppLanguage, HandState, ThemeMode } from '../types/lab';
 
 interface HeartSceneProps {
   handState: HandState;
@@ -11,9 +12,12 @@ interface HeartSceneProps {
   explodeAmount: number;
   onExplodeChange: (val: number) => void;
   showBloodFlow: boolean;
+  showEcg: boolean;
   selectedPartId: string | null;
   onSelectPart: (partId: string | null) => void;
   resetSignal: number;
+  language: AppLanguage;
+  theme: ThemeMode;
 }
 
 interface MeshRecord {
@@ -41,13 +45,19 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   explodeAmount,
   onExplodeChange,
   showBloodFlow,
+  showEcg,
   selectedPartId,
   onSelectPart,
   resetSignal,
+  language,
+  theme,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const pointerDotRef = useRef<HTMLDivElement | null>(null);
   const ecgCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const calloutRef = useRef<HTMLDivElement | null>(null);
+  const anchorDotRef = useRef<HTMLDivElement | null>(null);
+
   const [modelLoading, setModelLoading] = useState(true);
   const [modelError, setModelError] = useState<string | null>(null);
 
@@ -87,7 +97,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     if (!container) return;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x020617, 0.04);
 
     const camera = new THREE.PerspectiveCamera(
       40,
@@ -113,13 +122,13 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     controlsRef.current = controls;
 
     // Photorealistic Medical Studio Lighting
-    scene.add(new THREE.AmbientLight(0xf1f5f9, 1.0));
+    scene.add(new THREE.AmbientLight(0xf1f5f9, 1.05));
 
     const keyLight = new THREE.DirectionalLight(0xfff5f5, 2.8);
     keyLight.position.set(4, 5, 5);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xbae6fd, 1.2);
+    const fillLight = new THREE.DirectionalLight(0xbae6fd, 1.25);
     fillLight.position.set(-5, 1, 3);
     scene.add(fillLight);
 
@@ -131,30 +140,14 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     underLight.position.set(0, -3, 2);
     scene.add(underLight);
 
-    // Lab holo-ring below specimen
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(1.65, 1.69, 64),
-      new THREE.MeshBasicMaterial({
-        color: 0x22d3ee,
-        transparent: true,
-        opacity: 0.25,
-        side: THREE.DoubleSide,
-      })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = -1.75;
-    scene.add(ring);
-
     const heartRoot = new THREE.Group();
     heartRoot.rotation.set(0.05, -0.25, 0);
     scene.add(heartRoot);
     heartRootRef.current = heartRoot;
 
-    // Group 1: Photorealistic ZBrush Textured Heart (heart_real.glb)
     const realHeartGroup = new THREE.Group();
     heartRoot.add(realHeartGroup);
 
-    // Group 2: 11-Part Dissection Heart (heart.glb) for Exploded View
     const dissectHeartGroup = new THREE.Group();
     dissectHeartGroup.visible = false;
     heartRoot.add(dissectHeartGroup);
@@ -163,7 +156,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     const clickableMeshes: THREE.Mesh[] = [];
     const hotspotMeshes: { id: string; mesh: THREE.Mesh }[] = [];
 
-    // Add interactive anatomical hotspot pins on the photorealistic heart
     const hotspotGeo = new THREE.SphereGeometry(0.055, 16, 16);
     for (const hs of HOTSPOTS) {
       const mat = new THREE.MeshBasicMaterial({
@@ -181,7 +173,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
     const loader = new GLTFLoader();
 
-    // 1. Load Photorealistic Textured Heart
     loader.load(
       '/models/heart_real.glb',
       (gltf) => {
@@ -200,7 +191,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         wrapper.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
         wrapper.add(model);
 
-        // Enhance wet biological tissue sheen while keeping ZBrush textures intact
         model.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
             const mesh = obj as THREE.Mesh;
@@ -224,7 +214,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       }
     );
 
-    // 2. Load 11-Part Dissection Heart for Exploded View
     loader.load('/models/heart.glb', (gltf) => {
       const model = gltf.scene;
       const box = new THREE.Box3().setFromObject(model);
@@ -309,7 +298,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       flowParticles.push({ mesh: m, curve: blueCurve, offset: i / 14 });
     }
 
-    // Raycaster for mouse click & hand POINT gesture
+    // Raycaster
     const raycaster = new THREE.Raycaster();
     const mouseNdc = new THREE.Vector2();
 
@@ -344,6 +333,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     let wasTwoHandActive = false;
     let lastPointSelectTime = 0;
     const ecgHistory: number[] = new Array(120).fill(0);
+    const projVec = new THREE.Vector3();
 
     const drawEcg = (phase: number) => {
       const ecg = ecgCanvasRef.current;
@@ -385,7 +375,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       animId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
 
-      // 1. Physiological Lub-Dub Pulse
       const beatFreq = bpmRef.current / 60;
       const phase = (elapsed * beatFreq) % 1;
       const lub = Math.exp(-Math.pow((phase - 0.24) / 0.055, 2)) * 0.05;
@@ -394,7 +383,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
       drawEcg(phase);
 
-      // 2. Hand Gesture Control (1-Hand & 2-Hand Modes)
+      // Hand Gesture Control
       const h = handRef.current;
       if (h.detected) {
         if (!wasHandActive) {
@@ -415,7 +404,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
           const dDist = h.twoHandDistance - prevTwoDist;
           prevTwoDist = h.twoHandDistance;
 
-          // Rotate smoothly with midpoint
           heartRoot.rotation.y += dx * 3.8;
           heartRoot.rotation.x = THREE.MathUtils.clamp(
             heartRoot.rotation.x + dy * 3.0,
@@ -424,13 +412,11 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
           );
 
           if (h.twoHandBothPinched) {
-            // Pull two pinched hands apart to explode into 11 parts
             const nextExplode = THREE.MathUtils.clamp(explodeRef.current + dDist * 2.8, 0, 1);
             if (Math.abs(dDist) > 0.002) {
               onExplodeChangeRef.current(nextExplode);
             }
           } else if (Math.abs(dDist) > 0.002) {
-            // Spread two open hands to zoom in/out
             const nextZ = THREE.MathUtils.clamp(camera.position.z - dDist * 7.5, 2.0, 7.5);
             camera.position.z = nextZ;
           }
@@ -456,7 +442,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
               pointerDotRef.current.style.top = `${h.pointerY * 100}%`;
             }
             const now = performance.now();
-            if (now - lastPointSelectTime > 300) {
+            if (now - lastPointSelectTime > 280) {
               lastPointSelectTime = now;
               mouseNdc.set(h.pointerX * 2 - 1, -(h.pointerY * 2 - 1));
               raycaster.setFromCamera(mouseNdc, camera);
@@ -480,7 +466,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         }
       }
 
-      // 3. Switch between Photorealistic Specimen & Exploded Dissection
       const exp = explodeRef.current;
       const isDissected = exp > 0.03;
       realHeartGroup.visible = !isDissected;
@@ -494,7 +479,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
           const mat = hs.mesh.material as THREE.MeshBasicMaterial;
           const active = selId === hs.id;
           mat.color.setHex(active ? 0xfbbf24 : 0x22d3ee);
-          const s = active ? 1.45 + Math.sin(elapsed * 6) * 0.2 : 1.0;
+          const s = active ? 1.5 + Math.sin(elapsed * 6) * 0.2 : 1.0;
           hs.mesh.scale.setScalar(s);
         }
       } else {
@@ -526,7 +511,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         }
       }
 
-      // 4. Blood Flow Particles
+      // Blood Flow Particles
       flowGroup.visible = bloodFlowRef.current && !isDissected;
       if (flowGroup.visible) {
         const speed = 0.2 * (bpmRef.current / 72);
@@ -537,6 +522,37 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       }
 
       controls.update();
+
+      // Update floating 3D-projected callout position near selected part
+      if (selId && calloutRef.current && anchorDotRef.current) {
+        let targetObj: THREE.Object3D | null = null;
+        if (!isDissected) {
+          targetObj = hotspotMeshes.find((m) => m.id === selId)?.mesh ?? null;
+        } else {
+          targetObj = meshRecords.find((m) => m.id === selId)?.mesh ?? null;
+        }
+
+        if (targetObj) {
+          targetObj.getWorldPosition(projVec);
+          projVec.project(camera);
+          const sx = (projVec.x * 0.5 + 0.5) * container.clientWidth;
+          const sy = (-projVec.y * 0.5 + 0.5) * container.clientHeight;
+
+          anchorDotRef.current.style.left = `${sx}px`;
+          anchorDotRef.current.style.top = `${sy}px`;
+          anchorDotRef.current.style.opacity = '1';
+
+          // Offset card cleanly so it never clips off-screen
+          const cardX = Math.min(Math.max(sx + 36, 16), container.clientWidth - 320);
+          const cardY = Math.min(Math.max(sy - 80, 16), container.clientHeight - 230);
+          calloutRef.current.style.transform = `translate3d(${cardX}px, ${cardY}px, 0)`;
+          calloutRef.current.style.opacity = '1';
+        }
+      } else if (calloutRef.current && anchorDotRef.current) {
+        calloutRef.current.style.opacity = '0';
+        anchorDotRef.current.style.opacity = '0';
+      }
+
       renderer.render(scene, camera);
     };
 
@@ -554,22 +570,110 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     };
   }, []);
 
+  const selectedPart = selectedPartId ? HEART_PARTS[selectedPartId] : null;
+  const partName = selectedPart
+    ? language === 'en'
+      ? selectedPart.nameEn
+      : language === 'ru'
+        ? selectedPart.nameRu
+        : selectedPart.nameUz
+    : '';
+  const partSummary = selectedPart
+    ? language === 'en'
+      ? selectedPart.summaryEn
+      : language === 'ru'
+        ? selectedPart.summaryRu
+        : selectedPart.summaryUz
+    : '';
+  const partFunction = selectedPart
+    ? language === 'en'
+      ? selectedPart.functionEn
+      : language === 'ru'
+        ? selectedPart.functionRu
+        : selectedPart.functionUz
+    : '';
+  const partFact = selectedPart
+    ? language === 'en'
+      ? selectedPart.factEn
+      : language === 'ru'
+        ? selectedPart.factRu
+        : selectedPart.factUz
+    : '';
+
+  const isDark = theme === 'dark';
+
   return (
     <div ref={containerRef} className="relative h-full w-full cursor-grab active:cursor-grabbing">
-      {/* Live ECG Monitor Overlay */}
-      <div className="pointer-events-none absolute left-4 top-4 z-20 flex flex-col gap-1 rounded-xl border border-emerald-500/30 bg-slate-950/80 px-3 py-2 backdrop-blur-md">
-        <div className="flex items-center justify-between gap-4 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
-          <span>EKG Monitor (Real-Time)</span>
-          <span className="font-mono">{bpm} BPM</span>
+      {/* Live ECG Monitor (only when enabled in Tools) */}
+      {showEcg && (
+        <div
+          className={`pointer-events-none absolute left-4 top-4 z-20 flex flex-col gap-1 rounded-xl border px-3 py-2 backdrop-blur-md ${
+            isDark
+              ? 'border-emerald-500/30 bg-slate-950/75'
+              : 'border-emerald-600/30 bg-white/80'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-4 text-[10px] font-semibold uppercase tracking-wider text-emerald-400">
+            <span>EKG Monitor</span>
+            <span className="font-mono">{bpm} BPM</span>
+          </div>
+          <canvas ref={ecgCanvasRef} width={170} height={40} className="rounded bg-slate-950/40" />
         </div>
-        <canvas ref={ecgCanvasRef} width={180} height={44} className="rounded bg-slate-900/60" />
-      </div>
+      )}
+
+      {/* Anchor Dot on 3D Part */}
+      <div
+        ref={anchorDotRef}
+        className="pointer-events-none absolute z-20 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-amber-300 bg-amber-400 opacity-0 shadow-[0_0_16px_#fbbf24] transition-opacity duration-200"
+      />
+
+      {/* Contextual Floating Callout Card (appears ONLY when a part is selected!) */}
+      {selectedPart && (
+        <div
+          ref={calloutRef}
+          className={`pointer-events-auto absolute left-0 top-0 z-30 w-72 rounded-2xl border p-4 shadow-2xl backdrop-blur-xl transition-opacity duration-300 ${
+            isDark
+              ? 'border-cyan-400/40 bg-slate-950/85 text-slate-100'
+              : 'border-cyan-600/40 bg-white/90 text-slate-900'
+          }`}
+          style={{ opacity: 0 }}
+        >
+          <button
+            onClick={() => onSelectPart(null)}
+            className="absolute right-2.5 top-2.5 rounded-lg p-1 text-slate-400 hover:bg-slate-800/50 hover:text-white"
+            title="Yopish"
+          >
+            <X className="h-4 w-4" />
+          </button>
+
+          <div className="flex items-center gap-2 pr-6">
+            <span
+              className="h-2.5 w-2.5 shrink-0 rounded-full"
+              style={{ backgroundColor: selectedPart.colorHex }}
+            />
+            <h3 className="text-sm font-extrabold leading-tight">{partName}</h3>
+          </div>
+          <p className="mt-0.5 text-[11px] italic text-cyan-400">{selectedPart.nameLatin}</p>
+
+          <p className="mt-2 text-xs leading-relaxed opacity-90">{partSummary}</p>
+
+          <div
+            className={`mt-2.5 rounded-xl p-2.5 text-[11px] leading-relaxed ${
+              isDark ? 'bg-slate-900/90 text-slate-300' : 'bg-slate-100 text-slate-700'
+            }`}
+          >
+            {partFunction}
+          </div>
+
+          <p className="mt-2 text-[11px] text-amber-400">💡 {partFact}</p>
+        </div>
+      )}
 
       {modelLoading && (
-        <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-950/75 backdrop-blur-sm">
+        <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-950/70 backdrop-blur-sm">
           <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
           <span className="text-sm font-medium text-cyan-200">
-            Fotorealistik 3D Yurak yuklanmoqda (7.3 MB)...
+            Fotorealistik 3D Yurak yuklanmoqda...
           </span>
         </div>
       )}
@@ -580,9 +684,10 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         </div>
       )}
 
+      {/* Virtual Hand Laser Pointer */}
       <div
         ref={pointerDotRef}
-        className="pointer-events-none absolute z-20 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-300 bg-emerald-400/40 opacity-0 shadow-[0_0_20px_#34d399] transition-opacity duration-150"
+        className="pointer-events-none fixed z-30 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-300 bg-emerald-400/40 opacity-0 shadow-[0_0_20px_#34d399] transition-opacity duration-150"
       />
     </div>
   );

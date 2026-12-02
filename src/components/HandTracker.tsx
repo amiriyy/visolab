@@ -1,14 +1,14 @@
 import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
-import { Camera, CameraOff, Hand, Loader2 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
-import type { GestureType, HandControlMode, HandState } from '../types/lab';
+import React, { useEffect, useRef } from 'react';
+import type { CameraQuality, GestureType, HandControlMode, HandState } from '../types/lab';
 
 interface HandTrackerProps {
   enabled: boolean;
-  onToggle: () => void;
+  arBackground: boolean;
   controlMode: HandControlMode;
-  onControlModeChange: (mode: HandControlMode) => void;
   onHandUpdate: (state: HandState) => void;
+  onStatusChange: (status: 'idle' | 'loading' | 'ready' | 'error', errorMsg?: string) => void;
+  onQualityChange: (quality: CameraQuality) => void;
 }
 
 const HAND_CONNECTIONS: [number, number][] = [
@@ -19,14 +19,6 @@ const HAND_CONNECTIONS: [number, number][] = [
   [13, 17], [17, 18], [18, 19], [19, 20],
   [0, 17],
 ];
-
-const GESTURE_LABELS: Record<GestureType, { text: string; color: string }> = {
-  NONE: { text: 'Qo‘l kutilmoqda', color: 'text-slate-400' },
-  ROTATE: { text: '🖐️ Aylantirish', color: 'text-cyan-400' },
-  PINCH: { text: '🤏 Qismlarga ajratish', color: 'text-amber-400' },
-  POINT: { text: '☝️ Qismni tanlash', color: 'text-emerald-400' },
-  FIST: { text: '✊ Qulflangan', color: 'text-rose-400' },
-};
 
 function dist2D(a: { x: number; y: number }, b: { x: number; y: number }): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -62,20 +54,75 @@ function classifyGesture(landmarks: { x: number; y: number; z: number }[]): {
   return { gesture: 'ROTATE', pinchDistance };
 }
 
+function analyzeFrameQuality(
+  vid: HTMLVideoElement,
+  probeCanvas: HTMLCanvasElement
+): CameraQuality {
+  const ctx = probeCanvas.getContext('2d', { willReadFrequently: true });
+  if (!ctx) return { checked: true, brightness: 120, sharpness: 20, status: 'good' };
+
+  const w = probeCanvas.width;
+  const h = probeCanvas.height;
+  ctx.drawImage(vid, 0, 0, w, h);
+  const data = ctx.getImageData(0, 0, w, h).data;
+
+  let sumLum = 0;
+  let edgeSum = 0;
+  const count = w * h;
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const idx = (y * w + x) * 4;
+      const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+      sumLum += lum;
+      if (x > 0) {
+        const prevIdx = (y * w + (x - 1)) * 4;
+        const prevLum =
+          0.299 * data[prevIdx] + 0.587 * data[prevIdx + 1] + 0.114 * data[prevIdx + 2];
+        edgeSum += Math.abs(lum - prevLum);
+      }
+    }
+  }
+
+  const brightness = sumLum / count;
+  const sharpness = edgeSum / count;
+
+  if (brightness < 35) {
+    return {
+      checked: true,
+      brightness,
+      sharpness,
+      status: 'poor',
+      reason: 'Xona juda qorong‘i — yorug‘likni yoqing yoki sichqoncha rejimiga o‘ting.',
+    };
+  }
+  if (sharpness < 2.2) {
+    return {
+      checked: true,
+      brightness,
+      sharpness,
+      status: 'poor',
+      reason: 'Kamera tasviri juda xira yoki linza yopilgan.',
+    };
+  }
+
+  return { checked: true, brightness, sharpness, status: 'good' };
+}
+
 export const HandTracker: React.FC<HandTrackerProps> = ({
   enabled,
-  onToggle,
+  arBackground,
   controlMode,
-  onControlModeChange,
   onHandUpdate,
+  onStatusChange,
+  onQualityChange,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [status, setStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
-  const [errorMsg, setErrorMsg] = useState<string>('');
-  const [currentGesture, setCurrentGesture] = useState<GestureType>('NONE');
-  const [dualLabel, setDualLabel] = useState<string>('');
+  const probeCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
+  const arBgRef = useRef(arBackground);
+  arBgRef.current = arBackground;
   const controlModeRef = useRef(controlMode);
   controlModeRef.current = controlMode;
 
@@ -87,14 +134,17 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
     pinch: 0.15,
     twoDist: 0.35,
   });
+
   const onHandUpdateRef = useRef(onHandUpdate);
   onHandUpdateRef.current = onHandUpdate;
+  const onStatusChangeRef = useRef(onStatusChange);
+  onStatusChangeRef.current = onStatusChange;
+  const onQualityChangeRef = useRef(onQualityChange);
+  onQualityChangeRef.current = onQualityChange;
 
   useEffect(() => {
     if (!enabled) {
-      setStatus('idle');
-      setCurrentGesture('NONE');
-      setDualLabel('');
+      onStatusChangeRef.current('idle');
       onHandUpdateRef.current({
         detected: false,
         handCount: 0,
@@ -118,8 +168,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
 
     async function setup() {
       try {
-        setStatus('loading');
-        setErrorMsg('');
+        onStatusChangeRef.current('loading');
 
         const vision = await FilesetResolver.forVisionTasks('/wasm');
         if (cancelled) return;
@@ -142,7 +191,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
         }
 
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480, facingMode: 'user' },
+          video: { width: 1280, height: 720, facingMode: 'user' },
           audio: false,
         });
 
@@ -156,9 +205,10 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
         if (!video) return;
         video.srcObject = stream;
         await video.play();
-        setStatus('ready');
+        onStatusChangeRef.current('ready');
 
         let lastVideoTime = -1;
+        let lastQualityCheck = 0;
 
         const drawHandSkeleton = (
           ctx: CanvasRenderingContext2D,
@@ -168,7 +218,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           h: number
         ) => {
           ctx.strokeStyle = strokeColor;
-          ctx.lineWidth = 2;
+          ctx.lineWidth = 2.5;
           for (const [startIdx, endIdx] of HAND_CONNECTIONS) {
             const a = lm[startIdx];
             const b = lm[endIdx];
@@ -181,7 +231,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
             const p = lm[i];
             ctx.fillStyle = i === 8 || i === 4 ? '#ffffff' : strokeColor;
             ctx.beginPath();
-            ctx.arc((1 - p.x) * w, p.y * h, i === 8 ? 3.5 : 2.2, 0, Math.PI * 2);
+            ctx.arc((1 - p.x) * w, p.y * h, i === 8 ? 5 : 3, 0, Math.PI * 2);
             ctx.fill();
           }
         };
@@ -191,16 +241,48 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           const vid = videoRef.current;
           const canvas = canvasRef.current;
           if (vid && canvas && vid.readyState >= 2 && handLandmarker) {
+            if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
+              canvas.width = window.innerWidth;
+              canvas.height = window.innerHeight;
+            }
+
+            const now = performance.now();
+            if (now - lastQualityCheck > 2000 && probeCanvasRef.current) {
+              lastQualityCheck = now;
+              const q = analyzeFrameQuality(vid, probeCanvasRef.current);
+              onQualityChangeRef.current(q);
+            }
+
             const ctx = canvas.getContext('2d');
             if (ctx) {
-              ctx.save();
-              ctx.scale(-1, 1);
-              ctx.drawImage(vid, -canvas.width, 0, canvas.width, canvas.height);
-              ctx.restore();
+              ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+              if (arBgRef.current) {
+                // Draw full-screen mirrored AR camera preserving aspect ratio (cover)
+                const vidRatio = vid.videoWidth / (vid.videoHeight || 1);
+                const canRatio = canvas.width / (canvas.height || 1);
+                let drawW = canvas.width;
+                let drawH = canvas.height;
+                let offsetX = 0;
+                let offsetY = 0;
+                if (canRatio > vidRatio) {
+                  drawH = canvas.width / vidRatio;
+                  offsetY = (canvas.height - drawH) / 2;
+                } else {
+                  drawW = canvas.height * vidRatio;
+                  offsetX = (canvas.width - drawW) / 2;
+                }
+
+                ctx.save();
+                ctx.scale(-1, 1);
+                ctx.globalAlpha = 0.42;
+                ctx.drawImage(vid, -offsetX - drawW, offsetY, drawW, drawH);
+                ctx.restore();
+              }
 
               if (vid.currentTime !== lastVideoTime) {
                 lastVideoTime = vid.currentTime;
-                const result = handLandmarker.detectForVideo(vid, performance.now());
+                const result = handLandmarker.detectForVideo(vid, now);
                 const hands = result.landmarks ?? [];
                 const isDualMode = controlModeRef.current === 'dual';
                 const activeHands = isDualMode ? hands.slice(0, 2) : hands.slice(0, 1);
@@ -228,11 +310,6 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                     s.x += (midX - s.x) * alpha;
                     s.y += (midY - s.y) * alpha;
                     s.twoDist += (rawTwoDist - s.twoDist) * 0.3;
-
-                    setCurrentGesture(bothPinched ? 'PINCH' : 'ROTATE');
-                    setDualLabel(
-                      bothPinched ? '🤏🤏 Ikki qo‘l: Ajratish' : '🙌 Ikki qo‘l: Zoom & Aylantirish'
-                    );
 
                     onHandUpdateRef.current({
                       detected: true,
@@ -263,17 +340,15 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                       canvas.height
                     );
 
-                    // Draw energy bridge between two palms
                     ctx.strokeStyle = bothPinched ? '#fbbf24' : '#38bdf8';
-                    ctx.lineWidth = 2;
-                    ctx.setLineDash([4, 4]);
+                    ctx.lineWidth = 2.5;
+                    ctx.setLineDash([6, 6]);
                     ctx.beginPath();
                     ctx.moveTo(p1x * canvas.width, p1y * canvas.height);
                     ctx.lineTo(p2x * canvas.width, p2y * canvas.height);
                     ctx.stroke();
                     ctx.setLineDash([]);
                   } else {
-                    // Single hand tracking
                     const rawX = 1 - lm1[9].x;
                     const rawY = lm1[9].y;
                     const rawPX = 1 - lm1[8].x;
@@ -284,9 +359,6 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                     s.px += (rawPX - s.px) * alpha;
                     s.py += (rawPY - s.py) * alpha;
                     s.pinch += (g1.pinchDistance - s.pinch) * 0.3;
-
-                    setCurrentGesture(g1.gesture);
-                    setDualLabel(isDualMode ? '2-qo‘lni ko‘rsating (yoki 1 qo‘l)' : '');
 
                     onHandUpdateRef.current({
                       detected: true,
@@ -313,8 +385,6 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                     drawHandSkeleton(ctx, lm1, color, canvas.width, canvas.height);
                   }
                 } else {
-                  setCurrentGesture('NONE');
-                  setDualLabel('');
                   onHandUpdateRef.current({
                     detected: false,
                     handCount: 0,
@@ -338,12 +408,17 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
         animationId = requestAnimationFrame(renderLoop);
       } catch (err) {
         if (!cancelled) {
-          setStatus('error');
-          setErrorMsg(
-            err instanceof Error
-              ? err.message
-              : 'Kameraga ulanib bo‘lmadi. Sichqoncha rejimi faol.'
+          onStatusChangeRef.current(
+            'error',
+            err instanceof Error ? err.message : 'Kameraga ulanib bo‘lmadi'
           );
+          onQualityChangeRef.current({
+            checked: true,
+            brightness: 0,
+            sharpness: 0,
+            status: 'error',
+            reason: 'Kamera topilmadi yoki ruxsat berilmadi.',
+          });
         }
       }
     }
@@ -358,93 +433,16 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
     };
   }, [enabled]);
 
-  const badge = GESTURE_LABELS[currentGesture];
-
   return (
-    <div className="pointer-events-auto flex flex-col gap-2 rounded-2xl border border-slate-700/70 bg-slate-900/85 p-2.5 shadow-2xl backdrop-blur-xl w-68">
-      <div className="flex items-center justify-between px-1">
-        <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-200">
-          <Hand className="h-3.5 w-3.5 text-cyan-400" />
-          <span>AI Qo‘l Kuzatuvi</span>
-        </div>
-        <button
-          onClick={onToggle}
-          className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium transition ${
-            enabled
-              ? 'bg-rose-500/20 text-rose-300 hover:bg-rose-500/30'
-              : 'bg-cyan-500/20 text-cyan-300 hover:bg-cyan-500/30'
-          }`}
-        >
-          {enabled ? (
-            <>
-              <CameraOff className="h-3 w-3" /> O‘chirish
-            </>
-          ) : (
-            <>
-              <Camera className="h-3 w-3" /> Yoqish
-            </>
-          )}
-        </button>
-      </div>
-
-      {/* 1-Hand vs 2-Hand Mode Switcher */}
-      <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-950/80 p-1">
-        <button
-          onClick={() => onControlModeChange('single')}
-          className={`rounded-lg py-1 text-[11px] font-semibold transition ${
-            controlMode === 'single'
-              ? 'bg-cyan-500/25 text-cyan-200 border border-cyan-500/40'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          ☝️ 1 Qo‘l Rejimi
-        </button>
-        <button
-          onClick={() => onControlModeChange('dual')}
-          className={`rounded-lg py-1 text-[11px] font-semibold transition ${
-            controlMode === 'dual'
-              ? 'bg-amber-500/25 text-amber-200 border border-amber-500/40'
-              : 'text-slate-400 hover:text-slate-200'
-          }`}
-        >
-          🙌 2 Qo‘l Rejimi
-        </button>
-      </div>
-
-      {enabled ? (
-        <div className="relative overflow-hidden rounded-xl border border-slate-800 bg-slate-950 aspect-[4/3]">
-          <video ref={videoRef} className="hidden" playsInline muted />
-          <canvas ref={canvasRef} width={256} height={192} className="h-full w-full object-cover" />
-
-          {status === 'loading' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/90 text-xs text-cyan-300">
-              <Loader2 className="h-5 w-5 animate-spin" />
-              <span>AI model yuklanmoqda...</span>
-            </div>
-          )}
-
-          {status === 'error' && (
-            <div className="absolute inset-0 flex flex-col items-center justify-center gap-1 bg-slate-950/95 p-3 text-center text-[11px] text-rose-300">
-              <span>Kamera topilmadi yoki ruxsat berilmadi</span>
-              <span className="text-slate-400 text-[10px]">{errorMsg}</span>
-            </div>
-          )}
-
-          {status === 'ready' && (
-            <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between rounded-lg bg-slate-950/80 px-2 py-1 text-[11px] backdrop-blur">
-              <span className={`font-medium truncate ${dualLabel ? 'text-amber-300' : badge.color}`}>
-                {dualLabel || badge.text}
-              </span>
-              <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 animate-pulse" />
-            </div>
-          )}
-        </div>
-      ) : (
-        <div className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-slate-700 bg-slate-950/50 py-5 px-3 text-center">
-          <p className="text-xs text-slate-400">Kamera o‘chirilgan</p>
-          <p className="text-[11px] text-slate-500">Sichqoncha bilan boshqarishingiz mumkin</p>
-        </div>
+    <>
+      <video ref={videoRef} className="hidden" playsInline muted />
+      <canvas ref={probeCanvasRef} width={64} height={48} className="hidden" />
+      {enabled && (
+        <canvas
+          ref={canvasRef}
+          className="pointer-events-none fixed inset-0 z-0 h-full w-full"
+        />
       )}
-    </div>
+    </>
   );
 };

@@ -1,0 +1,236 @@
+import React, { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { HandState } from '../types/lab';
+
+export type MathPresetId = 'wave' | 'ripple' | 'saddle' | 'paraboloid';
+
+interface MathLabSceneProps {
+  handState: HandState;
+  preset: MathPresetId;
+  amplitude: number;
+  onAmplitudeChange: (val: number) => void;
+  wireframe: boolean;
+  animateWave: boolean;
+  resetSignal: number;
+}
+
+function evalMathSurface(preset: MathPresetId, x: number, y: number, t: number): number {
+  switch (preset) {
+    case 'wave':
+      return Math.sin(x * 1.1 + t) * Math.cos(y * 1.1 + t * 0.7);
+    case 'ripple': {
+      const r = Math.hypot(x, y);
+      return Math.sin(r * 1.6 - t * 2.2) * Math.exp(-r * 0.12);
+    }
+    case 'saddle':
+      return (x * x - y * y) * 0.08 * (1 + 0.15 * Math.sin(t));
+    case 'paraboloid':
+      return (x * x + y * y) * 0.06 - 1.0;
+  }
+}
+
+export const MathLabScene: React.FC<MathLabSceneProps> = ({
+  handState,
+  preset,
+  amplitude,
+  onAmplitudeChange,
+  wireframe,
+  animateWave,
+  resetSignal,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  const handRef = useRef(handState);
+  handRef.current = handState;
+  const presetRef = useRef(preset);
+  presetRef.current = preset;
+  const ampRef = useRef(amplitude);
+  ampRef.current = amplitude;
+  const wireRef = useRef(wireframe);
+  wireRef.current = wireframe;
+  const animWaveRef = useRef(animateWave);
+  animWaveRef.current = animateWave;
+  const onAmpChangeRef = useRef(onAmplitudeChange);
+  onAmpChangeRef.current = onAmplitudeChange;
+
+  const rootRef = useRef<THREE.Group | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+
+  useEffect(() => {
+    if (resetSignal === 0) return;
+    if (rootRef.current) rootRef.current.rotation.set(0.35, -0.5, 0);
+    if (cameraRef.current && controlsRef.current) {
+      cameraRef.current.position.set(0, 3.2, 8.5);
+      controlsRef.current.target.set(0, 0, 0);
+      controlsRef.current.update();
+    }
+  }, [resetSignal]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      container.clientWidth / container.clientHeight,
+      0.1,
+      100
+    );
+    camera.position.set(0, 3.2, 8.5);
+    cameraRef.current = camera;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 4;
+    controls.maxDistance = 16;
+    controlsRef.current = controls;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+    const dirLight = new THREE.DirectionalLight(0x38bdf8, 1.8);
+    dirLight.position.set(5, 8, 5);
+    scene.add(dirLight);
+
+    const root = new THREE.Group();
+    root.rotation.set(0.35, -0.5, 0);
+    scene.add(root);
+    rootRef.current = root;
+
+    // 3D Coordinate Grid & XYZ Axes
+    const grid = new THREE.GridHelper(8, 16, 0x22d3ee, 0x1e293b);
+    grid.position.y = -1.6;
+    root.add(grid);
+
+    const axes = new THREE.AxesHelper(4.4);
+    root.add(axes);
+
+    // Parametric Surface Geometry
+    const segs = 64;
+    const size = 7.2;
+    const geo = new THREE.PlaneGeometry(size, size, segs, segs);
+    geo.rotateX(-Math.PI / 2);
+
+    const count = geo.attributes.position.count;
+    const colors = new Float32Array(count * 3);
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      side: THREE.DoubleSide,
+      roughness: 0.35,
+      metalness: 0.15,
+      wireframe: wireRef.current,
+    });
+
+    const surface = new THREE.Mesh(geo, mat);
+    root.add(surface);
+
+    const handleResize = () => {
+      if (!container) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    };
+    window.addEventListener('resize', handleResize);
+
+    let animId = 0;
+    const clock = new THREE.Clock();
+    let prevHandX = 0.5;
+    let prevHandY = 0.5;
+    let prevTwoDist = 0.35;
+    let wasHandActive = false;
+    let wasTwoHandActive = false;
+    const colorObj = new THREE.Color();
+
+    const animate = () => {
+      animId = requestAnimationFrame(animate);
+      const t = animWaveRef.current ? clock.getElapsedTime() * 1.4 : 0;
+
+      // Update surface vertices & height colors
+      mat.wireframe = wireRef.current;
+      const posAttr = geo.attributes.position;
+      const colAttr = geo.attributes.color;
+      const amp = ampRef.current;
+      const curPreset = presetRef.current;
+
+      for (let i = 0; i < posAttr.count; i++) {
+        const x = posAttr.getX(i);
+        const z = posAttr.getZ(i);
+        const y = evalMathSurface(curPreset, x, z, t) * amp;
+        posAttr.setY(i, y);
+
+        const normH = THREE.MathUtils.clamp((y + 1.5) / 3.0, 0, 1);
+        colorObj.setHSL(0.62 - normH * 0.58, 0.9, 0.55);
+        colAttr.setXYZ(i, colorObj.r, colorObj.g, colorObj.b);
+      }
+      posAttr.needsUpdate = true;
+      colAttr.needsUpdate = true;
+      geo.computeVertexNormals();
+
+      // Hand Gestures
+      const h = handRef.current;
+      if (h.detected) {
+        if (!wasHandActive) {
+          prevHandX = h.x;
+          prevHandY = h.y;
+          wasHandActive = true;
+        }
+        const dx = h.x - prevHandX;
+        const dy = h.y - prevHandY;
+        prevHandX = h.x;
+        prevHandY = h.y;
+
+        if (h.handCount === 2) {
+          if (!wasTwoHandActive) {
+            prevTwoDist = h.twoHandDistance;
+            wasTwoHandActive = true;
+          }
+          const dDist = h.twoHandDistance - prevTwoDist;
+          prevTwoDist = h.twoHandDistance;
+
+          root.rotation.y += dx * 3.5;
+          root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 2.5, -0.8, 1.2);
+          if (Math.abs(dDist) > 0.002) {
+            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 9, 4, 15);
+          }
+        } else {
+          wasTwoHandActive = false;
+          if (h.gesture === 'ROTATE') {
+            root.rotation.y += dx * 4.0;
+            root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.0, -0.8, 1.2);
+          } else if (h.gesture === 'PINCH' && Math.abs(dx) > 0.002) {
+            onAmpChangeRef.current(THREE.MathUtils.clamp(ampRef.current + dx * 3.0, 0.2, 2.5));
+          }
+        }
+      } else {
+        wasHandActive = false;
+        wasTwoHandActive = false;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    };
+
+    animate();
+
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', handleResize);
+      controls.dispose();
+      renderer.dispose();
+      if (container.contains(renderer.domElement)) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  return <div ref={containerRef} className="relative h-full w-full cursor-grab active:cursor-grabbing" />;
+};

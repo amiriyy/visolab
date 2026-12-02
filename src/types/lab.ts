@@ -2,21 +2,36 @@ export type GestureType = 'NONE' | 'ROTATE' | 'PINCH' | 'POINT' | 'FIST';
 
 export type HandControlMode = 'single' | 'dual';
 
+export type LabType = 'heart' | 'math' | 'atom' | 'solar';
+
+export type AppLanguage = 'uz' | 'en' | 'ru';
+
+export type ThemeMode = 'dark' | 'light';
+
+export interface UserProfile {
+  name: string;
+  email: string;
+  role: 'student' | 'teacher';
+}
+
+export interface CameraQuality {
+  checked: boolean;
+  brightness: number; // 0..255
+  sharpness: number; // edge variance
+  status: 'good' | 'poor' | 'error';
+  reason?: string;
+}
+
 export interface HandState {
   detected: boolean;
   handCount: number;
   gesture: GestureType;
-  /** Normalized 0..1 coordinates (mirrored for natural interaction) */
   x: number;
   y: number;
-  /** Pinch distance 0..1 (smaller = tighter pinch) */
   pinchDistance: number;
-  /** Index fingertip normalized 0..1 */
   pointerX: number;
   pointerY: number;
-  /** Normalized distance between two palms in dual mode */
   twoHandDistance: number;
-  /** True when both hands are pinching in dual mode */
   twoHandBothPinched: boolean;
   confidence: number;
 }
@@ -24,12 +39,27 @@ export interface HandState {
 export interface PartInfo {
   id: string;
   nameUz: string;
+  nameEn: string;
+  nameRu: string;
   nameLatin: string;
   category: 'chamber' | 'vessel' | 'coronary';
   colorHex: string;
-  summary: string;
-  functionDetails: string;
-  fact: string;
+  summaryUz: string;
+  summaryEn: string;
+  summaryRu: string;
+  functionUz: string;
+  functionEn: string;
+  functionRu: string;
+  factUz: string;
+  factEn: string;
+  factRu: string;
+}
+
+export interface ProjectedCallout {
+  partId: string;
+  x: number;
+  y: number;
+  visible: boolean;
 }
 
 export interface QuizQuestion {

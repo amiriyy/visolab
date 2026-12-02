@@ -1,0 +1,237 @@
+import React, { useEffect, useRef } from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { HandState } from '../types/lab';
+
+export type AtomElementId = 'H' | 'He' | 'C' | 'O';
+
+interface AtomLabSceneProps {
+  handState: HandState;
+  element: AtomElementId;
+  orbitSpeed: number;
+  onOrbitSpeedChange: (val: number) => void;
+  resetSignal: number;
+}
+
+const ELEMENTS: Record<AtomElementId, { protons: number; neutrons: number; shells: number[] }> = {
+  H: { protons: 1, neutrons: 0, shells: [1] },
+  He: { protons: 2, neutrons: 2, shells: [2] },
+  C: { protons: 6, neutrons: 6, shells: [2, 4] },
+  O: { protons: 8, neutrons: 8, shells: [2, 6] },
+};
+
+export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
+  handState,
+  element,
+  orbitSpeed,
+  onOrbitSpeedChange,
+  resetSignal,
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const handRef = useRef(handState);
+  handRef.current = handState;
+  const speedRef = useRef(orbitSpeed);
+  speedRef.current = orbitSpeed;
+  const onSpeedChangeRef = useRef(onOrbitSpeedChange);
+  onSpeedChangeRef.current = onOrbitSpeedChange;
+
+  const rootRef = useRef<THREE.Group | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
+  const controlsRef = useRef<OrbitControls | null>(null);
+
+  useEffect(() => {
+    if (resetSignal === 0) return;
+    if (rootRef.current) rootRef.current.rotation.set(0.25, 0.2, 0);
+    if (cameraRef.current && controlsRef.current) {
+      cameraRef.current.position.set(0, 0.5, 6.2);
+      controlsRef.current.target.set(0, 0, 0);
+      controlsRef.current.update();
+    }
+  }, [resetSignal]);
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(
+      45,
+      container.clientWidth / container.clientHeight,
+      0.1,
+      100
+    );
+    camera.position.set(0, 0.5, 6.2);
+    cameraRef.current = camera;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controlsRef.current = controls;
+
+    scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+    const pLight = new THREE.PointLight(0x38bdf8, 3, 20);
+    pLight.position.set(3, 4, 4);
+    scene.add(pLight);
+
+    const root = new THREE.Group();
+    root.rotation.set(0.25, 0.2, 0);
+    scene.add(root);
+    rootRef.current = root;
+
+    // Build atom based on element
+    const cfg = ELEMENTS[element];
+    const nucleonGeo = new THREE.SphereGeometry(0.18, 20, 20);
+    const protonMat = new THREE.MeshStandardMaterial({
+      color: 0xf43f5e,
+      emissive: 0x881337,
+      roughness: 0.25,
+    });
+    const neutronMat = new THREE.MeshStandardMaterial({
+      color: 0x94a3b8,
+      roughness: 0.35,
+    });
+
+    const totalNucleons = cfg.protons + cfg.neutrons;
+    for (let i = 0; i < totalNucleons; i++) {
+      const isProton = i % 2 === 0 && i / 2 < cfg.protons;
+      const m = new THREE.Mesh(nucleonGeo, isProton ? protonMat : neutronMat);
+      if (totalNucleons > 1) {
+        const phi = Math.acos(1 - (2 * (i + 0.5)) / totalNucleons);
+        const theta = Math.PI * (1 + Math.sqrt(5)) * i;
+        const r = 0.26;
+        m.position.set(
+          r * Math.sin(phi) * Math.cos(theta),
+          r * Math.sin(phi) * Math.sin(theta),
+          r * Math.cos(phi)
+        );
+      }
+      root.add(m);
+    }
+
+    const electronGeo = new THREE.SphereGeometry(0.09, 16, 16);
+    const electronMat = new THREE.MeshBasicMaterial({ color: 0x22d3ee });
+    const electrons: {
+      mesh: THREE.Mesh;
+      ringGroup: THREE.Group;
+      radius: number;
+      angleOffset: number;
+      speedMul: number;
+    }[] = [];
+
+    cfg.shells.forEach((count, shellIdx) => {
+      const radius = 1.35 + shellIdx * 0.95;
+      const ringGroup = new THREE.Group();
+      ringGroup.rotation.set(shellIdx * 0.65 + 0.3, shellIdx * 0.85, 0);
+      root.add(ringGroup);
+
+      const orbitGeo = new THREE.TorusGeometry(radius, 0.015, 12, 80);
+      const orbitMat = new THREE.MeshBasicMaterial({
+        color: 0x38bdf8,
+        transparent: true,
+        opacity: 0.35,
+      });
+      ringGroup.add(new THREE.Mesh(orbitGeo, orbitMat));
+
+      for (let e = 0; e < count; e++) {
+        const em = new THREE.Mesh(electronGeo, electronMat);
+        ringGroup.add(em);
+        electrons.push({
+          mesh: em,
+          ringGroup,
+          radius,
+          angleOffset: (e / count) * Math.PI * 2,
+          speedMul: 1.6 / (shellIdx + 1),
+        });
+      }
+    });
+
+    const handleResize = () => {
+      if (!container) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    };
+    window.addEventListener('resize', handleResize);
+
+    let animId = 0;
+    const clock = new THREE.Clock();
+    let prevHandX = 0.5;
+    let prevHandY = 0.5;
+    let prevTwoDist = 0.35;
+    let wasHandActive = false;
+    let wasTwoHandActive = false;
+
+    const animate = () => {
+      animId = requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      for (const el of electrons) {
+        const angle = el.angleOffset + elapsed * speedRef.current * el.speedMul;
+        el.mesh.position.set(Math.cos(angle) * el.radius, Math.sin(angle) * el.radius, 0);
+      }
+
+      const h = handRef.current;
+      if (h.detected) {
+        if (!wasHandActive) {
+          prevHandX = h.x;
+          prevHandY = h.y;
+          wasHandActive = true;
+        }
+        const dx = h.x - prevHandX;
+        const dy = h.y - prevHandY;
+        prevHandX = h.x;
+        prevHandY = h.y;
+
+        if (h.handCount === 2) {
+          if (!wasTwoHandActive) {
+            prevTwoDist = h.twoHandDistance;
+            wasTwoHandActive = true;
+          }
+          const dDist = h.twoHandDistance - prevTwoDist;
+          prevTwoDist = h.twoHandDistance;
+
+          root.rotation.y += dx * 3.8;
+          root.rotation.x += dy * 3.0;
+          if (Math.abs(dDist) > 0.002) {
+            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 8, 3, 12);
+          }
+        } else {
+          wasTwoHandActive = false;
+          if (h.gesture === 'ROTATE') {
+            root.rotation.y += dx * 4.2;
+            root.rotation.x += dy * 3.2;
+          } else if (h.gesture === 'PINCH' && Math.abs(dx) > 0.002) {
+            onSpeedChangeRef.current(
+              THREE.MathUtils.clamp(speedRef.current + dx * 4.0, 0.2, 5.0)
+            );
+          }
+        }
+      } else {
+        wasHandActive = false;
+        wasTwoHandActive = false;
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    };
+
+    animate();
+
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', handleResize);
+      controls.dispose();
+      renderer.dispose();
+      if (container.contains(renderer.domElement)) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, [element]);
+
+  return <div ref={containerRef} className="relative h-full w-full cursor-grab active:cursor-grabbing" />;
+};
