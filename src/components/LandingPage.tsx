@@ -1,17 +1,22 @@
 import {
+  Activity,
   ArrowRight,
   Atom,
   CheckCircle2,
+  Cpu,
+  Eye,
   Hand,
   Heart,
   LineChart,
   Orbit,
-  ShieldCheck,
+  Play,
   Sparkles,
   UserCheck,
+  Volume2,
   X,
 } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
 import type { UserProfile } from '../types/lab';
 
 interface LandingPageProps {
@@ -19,7 +24,63 @@ interface LandingPageProps {
   onEnterLab: (user: UserProfile) => void;
 }
 
+const PREVIEW_LABS = [
+  {
+    id: 'heart',
+    label: 'Anatomiya',
+    title: 'Fotorealistik 3D Yurak',
+    subtitle: 'ZBrush PBR • 11 qism • Rentgen (X-Ray) • EKG',
+    accent: 'from-rose-500/30 to-cyan-500/20',
+    badgeColor: 'text-rose-300 border-rose-500/40 bg-rose-500/15',
+    stats: [
+      { k: 'Rejim', v: 'X-Ray & 11 qism' },
+      { k: 'Ritm', v: '72–135 BPM' },
+      { k: 'Audio', v: 'Lub-Dub + Ovoz' },
+    ],
+  },
+  {
+    id: 'math',
+    label: 'Matematika 3D',
+    title: 'XYZ Koordinata Sirtlari',
+    subtitle: 'z = f(x, y, t) • Jonli To‘lqin • Custom Formula',
+    accent: 'from-cyan-500/30 to-blue-500/20',
+    badgeColor: 'text-cyan-300 border-cyan-500/40 bg-cyan-500/15',
+    stats: [
+      { k: 'Fazo', v: 'XYZ 3D Grid' },
+      { k: 'Formula', v: 'Istalgan f(x,y)' },
+      { k: 'Boshqaruv', v: '🤏 + ✌️ Zoom' },
+    ],
+  },
+  {
+    id: 'atom',
+    label: 'Fizika',
+    title: 'Kvant Atom Modeli',
+    subtitle: 'H, He, C, O • Nuklonlar • Elektron Izlari',
+    accent: 'from-amber-500/30 to-rose-500/20',
+    badgeColor: 'text-amber-300 border-amber-500/40 bg-amber-500/15',
+    stats: [
+      { k: 'Element', v: 'H / He / C / O' },
+      { k: 'Yadro', v: 'Proton + Neytron' },
+      { k: 'Orbita', v: 'Jonli Izlari' },
+    ],
+  },
+  {
+    id: 'solar',
+    label: 'Koinot',
+    title: 'Quyosh Tizimi Simulyatori',
+    subtitle: '2,000 Yulduz • Teksturali Sayyoralar • Interaktiv',
+    accent: 'from-indigo-500/30 to-cyan-500/20',
+    badgeColor: 'text-indigo-300 border-indigo-500/40 bg-indigo-500/15',
+    stats: [
+      { k: 'Kosmos', v: '2,000 Yulduz' },
+      { k: 'Sayyoralar', v: '6 ta Teksturali' },
+      { k: 'Interaktiv', v: 'Bosib o‘rganish' },
+    ],
+  },
+];
+
 export const LandingPage: React.FC<LandingPageProps> = ({ existingUser, onEnterLab }) => {
+  const bgCanvasRef = useRef<HTMLDivElement | null>(null);
   const [authOpen, setAuthOpen] = useState(false);
   const [authTab, setAuthTab] = useState<'register' | 'login'>('register');
   const [name, setName] = useState('');
@@ -28,12 +89,115 @@ export const LandingPage: React.FC<LandingPageProps> = ({ existingUser, onEnterL
   const [role, setRole] = useState<'student' | 'teacher'>('student');
   const [error, setError] = useState('');
 
-  const handleLaunchClick = () => {
-    if (existingUser) {
-      onEnterLab(existingUser);
-    } else {
-      setAuthOpen(true);
+  const [previewIdx, setPreviewIdx] = useState(0);
+  const [tilt, setTilt] = useState({ rx: 0, ry: 0, gx: 50, gy: 50 });
+
+  // Live Interactive 3D Particle & Hologram Hero Background
+  useEffect(() => {
+    const container = bgCanvasRef.current;
+    if (!container) return;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(
+      55,
+      container.clientWidth / container.clientHeight,
+      0.1,
+      100
+    );
+    camera.position.z = 7.5;
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    container.appendChild(renderer.domElement);
+
+    // Holographic Wireframe Core
+    const holoGroup = new THREE.Group();
+    holoGroup.position.set(2.2, 0.2, -1);
+    scene.add(holoGroup);
+
+    const knot = new THREE.Mesh(
+      new THREE.TorusKnotGeometry(1.5, 0.42, 120, 18),
+      new THREE.MeshBasicMaterial({
+        color: 0x06b6d4,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.16,
+      })
+    );
+    holoGroup.add(knot);
+
+    const outerRing = new THREE.Mesh(
+      new THREE.IcosahedronGeometry(2.6, 1),
+      new THREE.MeshBasicMaterial({
+        color: 0xf43f5e,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.08,
+      })
+    );
+    holoGroup.add(outerRing);
+
+    // Floating 3D Particle Field
+    const pCount = 700;
+    const positions = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      positions[i * 3] = (Math.random() - 0.5) * 22;
+      positions[i * 3 + 1] = (Math.random() - 0.5) * 14;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 12;
     }
+    const pGeo = new THREE.BufferGeometry();
+    pGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const particles = new THREE.Points(
+      pGeo,
+      new THREE.PointsMaterial({ color: 0x38bdf8, size: 0.045, transparent: true, opacity: 0.65 })
+    );
+    scene.add(particles);
+
+    let targetMx = 0;
+    let targetMy = 0;
+    const onMouseMove = (e: MouseEvent) => {
+      targetMx = (e.clientX / window.innerWidth - 0.5) * 1.4;
+      targetMy = (e.clientY / window.innerHeight - 0.5) * 0.9;
+    };
+    window.addEventListener('mousemove', onMouseMove);
+
+    const onResize = () => {
+      if (!container) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    };
+    window.addEventListener('resize', onResize);
+
+    let animId = 0;
+    const animate = () => {
+      animId = requestAnimationFrame(animate);
+      knot.rotation.x += 0.003;
+      knot.rotation.y += 0.005;
+      outerRing.rotation.y -= 0.0025;
+      particles.rotation.y += 0.0008;
+
+      camera.position.x += (targetMx - camera.position.x) * 0.04;
+      camera.position.y += (-targetMy - camera.position.y) * 0.04;
+      camera.lookAt(0, 0, 0);
+
+      renderer.render(scene, camera);
+    };
+    animate();
+
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('resize', onResize);
+      renderer.dispose();
+      if (container.contains(renderer.domElement)) container.removeChild(renderer.domElement);
+    };
+  }, []);
+
+  const handleLaunchClick = () => {
+    if (existingUser) onEnterLab(existingUser);
+    else setAuthOpen(true);
   };
 
   const handleAuthSubmit = (e: React.FormEvent) => {
@@ -62,28 +226,48 @@ export const LandingPage: React.FC<LandingPageProps> = ({ existingUser, onEnterL
     onEnterLab(demoUser);
   };
 
+  const handleCardMove = (e: React.MouseEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const px = (e.clientX - rect.left) / rect.width;
+    const py = (e.clientY - rect.top) / rect.height;
+    setTilt({
+      rx: (0.5 - py) * 12,
+      ry: (px - 0.5) * 14,
+      gx: px * 100,
+      gy: py * 100,
+    });
+  };
+
+  const activePreview = PREVIEW_LABS[previewIdx];
+
   return (
     <div className="relative min-h-screen w-full overflow-y-auto bg-slate-950 text-slate-100">
-      {/* Ambient Hero Glows */}
-      <div className="pointer-events-none fixed inset-0 bg-[radial-gradient(circle_at_20%_20%,rgba(6,182,212,0.16),transparent_45%),radial-gradient(circle_at_80%_30%,rgba(244,63,94,0.12),transparent_45%),radial-gradient(circle_at_50%_85%,rgba(59,130,246,0.12),transparent_50%)]" />
+      {/* Live 3D WebGL Particle & Hologram Canvas */}
+      <div ref={bgCanvasRef} className="pointer-events-none fixed inset-0 z-0 opacity-85" />
+
+      {/* Subtle Grid & Ambient Vignette */}
+      <div className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(circle_at_18%_22%,rgba(6,182,212,0.18),transparent_42%),radial-gradient(circle_at_85%_75%,rgba(244,63,94,0.14),transparent_45%)]" />
 
       {/* Header */}
       <header className="relative z-10 mx-auto flex max-w-6xl items-center justify-between px-6 py-5">
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-500/25">
+        <div className="flex items-center gap-3">
+          <div className="relative flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-500/30">
             <Sparkles className="h-5 w-5 text-slate-950" />
+            <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full bg-emerald-400 ring-2 ring-slate-950 animate-pulse" />
           </div>
-          <span className="text-xl font-extrabold tracking-tight text-white">VisoLab</span>
-          <span className="hidden sm:inline-block rounded-full border border-cyan-500/30 bg-cyan-500/10 px-2.5 py-0.5 text-[11px] font-semibold text-cyan-300">
-            EdTech AI + AR
-          </span>
+          <div>
+            <span className="text-xl font-black tracking-tight text-white">VisoLab</span>
+            <span className="ml-2 hidden sm:inline-block rounded-full border border-cyan-400/30 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
+              AR • AI • 3D
+            </span>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           {existingUser ? (
             <button
               onClick={() => onEnterLab(existingUser)}
-              className="flex items-center gap-2 rounded-xl bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/25 transition hover:bg-cyan-400"
+              className="flex items-center gap-2 rounded-xl bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/25 transition hover:bg-cyan-300"
             >
               <UserCheck className="h-4 w-4" />
               Kirish ({existingUser.name})
@@ -95,7 +279,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ existingUser, onEnterL
                   setAuthTab('login');
                   setAuthOpen(true);
                 }}
-                className="rounded-xl border border-slate-700 bg-slate-900/70 px-4 py-2 text-sm font-medium text-slate-200 transition hover:border-cyan-500/50"
+                className="rounded-xl border border-slate-700/80 bg-slate-900/70 px-4 py-2 text-sm font-medium text-slate-200 backdrop-blur transition hover:border-cyan-400/60"
               >
                 Kirish
               </button>
@@ -104,7 +288,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ existingUser, onEnterL
                   setAuthTab('register');
                   setAuthOpen(true);
                 }}
-                className="rounded-xl bg-cyan-500 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/25 transition hover:bg-cyan-400"
+                className="rounded-xl bg-cyan-400 px-4 py-2 text-sm font-bold text-slate-950 shadow-lg shadow-cyan-500/25 transition hover:bg-cyan-300"
               >
                 Ro‘yxatdan o‘tish
               </button>
@@ -113,129 +297,247 @@ export const LandingPage: React.FC<LandingPageProps> = ({ existingUser, onEnterL
         </div>
       </header>
 
-      {/* Hero Section */}
-      <main className="relative z-10 mx-auto max-w-6xl px-6 pb-20 pt-10">
-        <div className="mx-auto max-w-3xl text-center">
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-300">
-            <Hand className="h-3.5 w-3.5" />
-            VR ko‘zoynaksiz • Oddiy veb-kamera orqali 3D boshqaruv
+      {/* Split Hero Section */}
+      <main className="relative z-10 mx-auto max-w-6xl px-6 pb-20 pt-8 lg:pt-12">
+        <div className="grid items-center gap-12 lg:grid-cols-12">
+          {/* Left: Bold Kinetic Hero Copy */}
+          <div className="lg:col-span-6">
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-300 backdrop-blur">
+              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-ping" />
+              LIVE AR ENGINE • VR ko‘zoynaksiz boshqaruv
+            </div>
+
+            <h1 className="text-4xl font-black tracking-tight text-white sm:text-6xl leading-[1.06]">
+              Ilm-fanni{' '}
+              <span className="bg-gradient-to-r from-cyan-300 via-sky-400 to-rose-400 bg-clip-text text-transparent">
+                havoda qo‘l bilan
+              </span>{' '}
+              his qiling
+            </h1>
+
+            <p className="mt-5 text-base leading-relaxed text-slate-300 sm:text-lg">
+              Oddiy noutbuk kamerasi — endi <strong>3D AR laboratoriya</strong>. Inson yuragini
+              rentgenda ko‘ring, 3D matematik to‘lqinlarni aylantiring, atom va sayyoralarni qo‘l
+              imo-ishoralari bilan boshqaring.
+            </p>
+
+            {/* Magnetic Shimmer CTA */}
+            <div className="mt-8 flex flex-wrap items-center gap-4">
+              <button
+                onClick={handleLaunchClick}
+                className="group relative overflow-hidden rounded-2xl bg-gradient-to-r from-cyan-400 via-sky-400 to-blue-500 px-7 py-4 text-base font-extrabold text-slate-950 shadow-2xl shadow-cyan-500/30 transition hover:scale-[1.03]"
+              >
+                <span className="animate-shimmer pointer-events-none absolute inset-y-0 w-1/3 bg-gradient-to-r from-transparent via-white/45 to-transparent skew-x-[-20deg]" />
+                <span className="relative flex items-center gap-2.5">
+                  <Play className="h-4 w-4 fill-slate-950" />
+                  Laboratoriyani Ochish
+                  <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" />
+                </span>
+              </button>
+
+              <button
+                onClick={handleQuickDemo}
+                className="rounded-2xl border border-slate-700/80 bg-slate-900/70 px-6 py-4 text-sm font-semibold text-slate-200 backdrop-blur transition hover:border-cyan-400/60 hover:text-cyan-300"
+              >
+                1-bosishda Demo →
+              </button>
+            </div>
+
+            {/* Live Mini Metrics */}
+            <div className="mt-9 grid grid-cols-3 gap-4 border-t border-slate-800/80 pt-6">
+              <div>
+                <div className="text-2xl font-black text-cyan-300">$0</div>
+                <div className="text-xs text-slate-400">Jihoz xarajati</div>
+              </div>
+              <div>
+                <div className="text-2xl font-black text-rose-400">21 nuqta</div>
+                <div className="text-xs text-slate-400">Real-vaqt AI kuzatuv</div>
+              </div>
+              <div>
+                <div className="text-2xl font-black text-emerald-400">4 ta fan</div>
+                <div className="text-xs text-slate-400">3D & AR simulyatsiya</div>
+              </div>
+            </div>
           </div>
 
-          <h1 className="text-4xl font-black tracking-tight text-white sm:text-6xl leading-[1.1]">
-            Nazariy bilimlarni{' '}
-            <span className="bg-gradient-to-r from-cyan-400 via-sky-300 to-rose-400 bg-clip-text text-transparent">
-              havoda qo‘l bilan
-            </span>{' '}
-            amaliy o‘rganing
-          </h1>
-
-          <p className="mt-5 text-base leading-relaxed text-slate-300 sm:text-lg">
-            <strong>VisoLab</strong> — maktab va universitetlar uchun sun’iy intellekt (Computer
-            Vision) va 3D simulyatsiyaga asoslangan virtual laboratoriya. Qimmat jihozlarsiz,
-            shunchaki noutbuk kamerasi oldida qo‘lingizni harakatlantirib inson yuragini qismlarga
-            ajrating, 3D matematik grafiklarni va fizik jarayonlarni jonli boshqaring.
-          </p>
-
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <button
-              onClick={handleLaunchClick}
-              className="group flex items-center gap-2.5 rounded-2xl bg-gradient-to-r from-cyan-400 to-blue-500 px-7 py-4 text-base font-extrabold text-slate-950 shadow-xl shadow-cyan-500/25 transition hover:scale-[1.02]"
+          {/* Right: 3D Tilt Interactive Holographic Lab Simulator Card */}
+          <div className="lg:col-span-6">
+            <div
+              onMouseMove={handleCardMove}
+              onMouseLeave={() => setTilt({ rx: 0, ry: 0, gx: 50, gy: 50 })}
+              style={{
+                transform: `perspective(1000px) rotateX(${tilt.rx}deg) rotateY(${tilt.ry}deg)`,
+              }}
+              className="animate-float-slow relative overflow-hidden rounded-3xl border border-cyan-400/30 bg-slate-900/75 p-6 shadow-[0_30px_80px_rgba(6,182,212,0.18)] backdrop-blur-2xl transition-transform duration-200 ease-out"
             >
-              VisoLab’ni ishga tushirish
-              <ArrowRight className="h-5 w-5 transition group-hover:translate-x-1" />
-            </button>
+              {/* Cursor Spotlight Glow */}
+              <div
+                className="pointer-events-none absolute inset-0 opacity-60 transition-opacity"
+                style={{
+                  background: `radial-gradient(circle at ${tilt.gx}% ${tilt.gy}%, rgba(34,211,238,0.18), transparent 55%)`,
+                }}
+              />
+              {/* Holographic Scanline */}
+              <div className="animate-scanline pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-transparent via-cyan-400/10 to-transparent" />
 
-            <button
-              onClick={handleQuickDemo}
-              className="rounded-2xl border border-slate-700 bg-slate-900/70 px-6 py-4 text-sm font-semibold text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-300"
-            >
-              1-bosishda Demo kirish →
-            </button>
+              {/* Lab Switcher Tabs */}
+              <div className="relative z-10 flex flex-wrap gap-1.5 rounded-2xl bg-slate-950/80 p-1.5">
+                {PREVIEW_LABS.map((lab, i) => (
+                  <button
+                    key={lab.id}
+                    onClick={() => setPreviewIdx(i)}
+                    className={`flex-1 rounded-xl px-2.5 py-2 text-xs font-bold transition ${
+                      previewIdx === i
+                        ? 'bg-cyan-400 text-slate-950 shadow'
+                        : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    {lab.label}
+                  </button>
+                ))}
+              </div>
+
+              {/* Dynamic Preview Viewport */}
+              <div
+                className={`relative z-10 mt-4 rounded-2xl border border-slate-800 bg-gradient-to-br ${activePreview.accent} p-5`}
+              >
+                <div className="flex items-center justify-between">
+                  <span
+                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${activePreview.badgeColor}`}
+                  >
+                    Active Module
+                  </span>
+                  <span className="flex items-center gap-1.5 font-mono text-[11px] text-emerald-300">
+                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+                    60 FPS WebGL
+                  </span>
+                </div>
+
+                <h3 className="mt-3 text-xl font-black text-white">{activePreview.title}</h3>
+                <p className="mt-1 text-xs text-slate-300">{activePreview.subtitle}</p>
+
+                {/* Animated Live EKG Line */}
+                <div className="mt-4 overflow-hidden rounded-xl border border-slate-800/80 bg-slate-950/80 px-3 py-2.5">
+                  <div className="mb-1 flex items-center justify-between text-[10px] font-semibold text-emerald-400">
+                    <span className="flex items-center gap-1">
+                      <Activity className="h-3 w-3" /> REAL-TIME TELEMETRY
+                    </span>
+                    <span className="font-mono">AI HAND TRACKING READY</span>
+                  </div>
+                  <svg viewBox="0 0 320 42" className="h-10 w-full">
+                    <path
+                      d="M0,24 L45,24 L56,18 L66,24 L82,24 L90,32 L98,4 L106,38 L114,24 L138,24 L152,15 L168,24 L215,24 L226,18 L236,24 L252,24 L260,32 L268,4 L276,38 L284,24 L320,24"
+                      fill="none"
+                      stroke="#10b981"
+                      strokeWidth="2.2"
+                      className="animate-ecg"
+                    />
+                  </svg>
+                </div>
+
+                <div className="mt-4 grid grid-cols-3 gap-2">
+                  {activePreview.stats.map((st) => (
+                    <div
+                      key={st.k}
+                      className="rounded-xl border border-slate-800/70 bg-slate-950/75 p-2.5 text-center"
+                    >
+                      <div className="text-[10px] text-slate-400">{st.k}</div>
+                      <div className="mt-0.5 text-xs font-bold text-white">{st.v}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Gesture Bar */}
+              <div className="relative z-10 mt-4 flex items-center justify-between rounded-xl border border-slate-800/80 bg-slate-950/70 px-3.5 py-2.5 text-[11px] text-slate-300">
+                <span>🤏 Aylantirish</span>
+                <span>✌️ Zoom</span>
+                <span>☝️ Tanlash</span>
+                <span>🙌 2 Qo‘l</span>
+              </div>
+            </div>
           </div>
         </div>
 
-        {/* Problem & Solution Cards */}
-        <section className="mt-16 grid gap-5 md:grid-cols-3">
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur">
-            <div className="mb-3 inline-flex rounded-xl bg-rose-500/15 p-2.5 text-rose-400">
-              <ShieldCheck className="h-5 w-5" />
-            </div>
-            <h3 className="text-base font-bold text-white">Muammo: Qimmat laboratoriyalar</h3>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Ko‘plab o‘quv yurtlarida real anatomik maketlar, fizik stendlar yoki $3,000 lik VR
-              ko‘zoynaklar yetishmaydi. Talabalar faqat rasmlardan yodlashga majbur.
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur">
-            <div className="mb-3 inline-flex rounded-xl bg-cyan-500/15 p-2.5 text-cyan-400">
+        {/* Bento Feature Grid */}
+        <section className="mt-20 grid gap-4 md:grid-cols-12">
+          <div className="group rounded-3xl border border-slate-800/90 bg-slate-900/60 p-6 backdrop-blur transition hover:border-cyan-400/50 md:col-span-5">
+            <div className="mb-3 inline-flex rounded-xl bg-cyan-500/15 p-2.5 text-cyan-300">
               <Hand className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-bold text-white">Yechim: AI Qo‘l Kuzatuvi (AR)</h3>
+            <h3 className="text-lg font-bold text-white">Apple Vision Pro uslubidagi boshqaruv</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              MediaPipe AI yordamida 1 yoki 2 qo‘lning 21 ta nuqtasini real vaqtda aniqlaydi:
-              aylantirish, zoom, qismlarga ajratish va barmoq bilan qismni tanlash!
+              Chimchilab ushlang — model aylanadi; qo‘yib yuborsangiz — joyida to‘xtaydi. Ikki
+              barmoq (✌️) bilan yaqinlashtiring, ko‘rsatkich barmoq (☝️) bilan qismlarni tanlang.
             </p>
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-6 backdrop-blur">
-            <div className="mb-3 inline-flex rounded-xl bg-emerald-500/15 p-2.5 text-emerald-400">
-              <CheckCircle2 className="h-5 w-5" />
+          <div className="group rounded-3xl border border-slate-800/90 bg-slate-900/60 p-6 backdrop-blur transition hover:border-rose-400/50 md:col-span-4">
+            <div className="mb-3 inline-flex rounded-xl bg-rose-500/15 p-2.5 text-rose-400">
+              <Eye className="h-5 w-5" />
             </div>
-            <h3 className="text-base font-bold text-white">Natija: 100% Amaliy Ta’lim</h3>
+            <h3 className="text-lg font-bold text-white">Rentgen (X-Ray) & Klinik Rejimlar</h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-400">
-              Har bir o‘quvchi va o‘qituvchi $0 xarajat bilan brauzerda jonli 3D laboratoriya
-              o‘tkazishi, xavfsiz tajriba qilishi va chuqur tushunishi mumkin.
+              Yurak devorini shaffof qilib qon oqimini ko‘ring, Sport va Aritmiya ritmlarini
+              realistik «Lub-Dub» tovushi bilan eshiting.
             </p>
           </div>
-        </section>
 
-        {/* 4 Interactive Labs Preview */}
-        <section className="mt-14">
-          <h2 className="mb-6 text-center text-2xl font-bold text-white">
-            Platformadagi 3D Virtual Laboratoriyalar
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                icon: Heart,
-                color: 'text-rose-400 bg-rose-500/15 border-rose-500/30',
-                title: 'Anatomiya: Yurak',
-                desc: 'Fotorealistik 3D yurak, jonli EKG, qon oqimi va 11 qismga ajratish.',
-              },
-              {
-                icon: LineChart,
-                color: 'text-cyan-400 bg-cyan-500/15 border-cyan-500/30',
-                title: 'Matematika: 3D Grafik',
-                desc: 'XYZ koordinata fazosida z = f(x, y) funksiyalarning jonli 3D sirtlari.',
-              },
-              {
-                icon: Atom,
-                color: 'text-amber-400 bg-amber-500/15 border-amber-500/30',
-                title: 'Fizika: Atom Modeli',
-                desc: 'Proton, neytron va orbital elektronlar harakatini qo‘lda boshqarish.',
-              },
-              {
-                icon: Orbit,
-                color: 'text-indigo-400 bg-indigo-500/15 border-indigo-500/30',
-                title: 'Astronomiya: Koinot',
-                desc: 'Quyosh tizimi sayyoralari, orbitalar va gravitatsiya simulyatsiyasi.',
-              },
-            ].map((lab) => {
-              const Icon = lab.icon;
-              return (
-                <div
-                  key={lab.title}
-                  className="rounded-2xl border border-slate-800 bg-slate-900/50 p-5 transition hover:border-slate-700"
-                >
-                  <div className={`mb-3 inline-flex rounded-xl border p-2.5 ${lab.color}`}>
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <h3 className="font-bold text-white">{lab.title}</h3>
-                  <p className="mt-1.5 text-xs leading-relaxed text-slate-400">{lab.desc}</p>
-                </div>
-              );
-            })}
+          <div className="group rounded-3xl border border-slate-800/90 bg-slate-900/60 p-6 backdrop-blur transition hover:border-emerald-400/50 md:col-span-3">
+            <div className="mb-3 inline-flex rounded-xl bg-emerald-500/15 p-2.5 text-emerald-400">
+              <Volume2 className="h-5 w-5" />
+            </div>
+            <h3 className="text-lg font-bold text-white">Ovozli AI & Imtihon</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              Tanlangan qism ovozli tushuntiriladi va 3D Amaliy Imtihon bilimingizni tekshiradi.
+            </p>
+          </div>
+
+          <div className="group rounded-3xl border border-slate-800/90 bg-slate-900/60 p-6 backdrop-blur transition hover:border-amber-400/50 md:col-span-4">
+            <div className="mb-3 inline-flex rounded-xl bg-amber-500/15 p-2.5 text-amber-400">
+              <Cpu className="h-5 w-5" />
+            </div>
+            <h3 className="text-lg font-bold text-white">100% Brauzerda & Maxfiy</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-400">
+              Lokal MediaPipe AI modeli internetsiz ham ishlaydi. Kamera tasviri serverga
+              yuborilmaydi.
+            </p>
+          </div>
+
+          <div className="group flex flex-col justify-between rounded-3xl border border-slate-800/90 bg-gradient-to-r from-slate-900/80 via-slate-900/60 to-cyan-950/40 p-6 backdrop-blur transition hover:border-cyan-400/50 md:col-span-8">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold text-white">4 ta Fan Bitta Platformada</h3>
+                <p className="mt-1 text-sm text-slate-400">
+                  Anatomiya • Matematika 3D • Fizika • Astronomiya
+                </p>
+              </div>
+              <div className="flex gap-2">
+                <span className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-2.5 text-rose-400">
+                  <Heart className="h-5 w-5" />
+                </span>
+                <span className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 p-2.5 text-cyan-400">
+                  <LineChart className="h-5 w-5" />
+                </span>
+                <span className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-2.5 text-amber-400">
+                  <Atom className="h-5 w-5" />
+                </span>
+                <span className="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-2.5 text-indigo-400">
+                  <Orbit className="h-5 w-5" />
+                </span>
+              </div>
+            </div>
+            <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-slate-300">
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" /> Anti-Camera Guard
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" /> UZ / EN / RU tillari
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CheckCircle2 className="h-4 w-4 text-emerald-400" /> PNG Snapshot
+              </span>
+            </div>
           </div>
         </section>
       </main>
@@ -282,9 +584,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ existingUser, onEnterL
             <form onSubmit={handleAuthSubmit} className="space-y-3.5">
               {authTab === 'register' && (
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-300">
-                    Ismingiz
-                  </label>
+                  <label className="mb-1 block text-xs font-medium text-slate-300">Ismingiz</label>
                   <input
                     type="text"
                     value={name}
@@ -348,7 +648,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ existingUser, onEnterL
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-cyan-500 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-400"
+                className="w-full rounded-xl bg-cyan-400 py-3 text-sm font-bold text-slate-950 transition hover:bg-cyan-300"
               >
                 {authTab === 'register' ? 'Akkaunt yaratish va kirish' : 'Laboratoriyaga kirish'}
               </button>
