@@ -3,12 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VisoLab — Pitch Presentation | AKHU Hackathon League 2</title>
+  <title>VisoLab — Stage Pitch | AKHU Hackathon League 2</title>
   <style>
-    @page {
-      size: 1280px 720px;
-      margin: 0;
-    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
@@ -17,196 +13,114 @@
       background: #020617;
       color: #f8fafc;
       overflow: hidden;
-      -webkit-print-color-adjust: exact;
-      print-color-adjust: exact;
     }
-    .deck {
-      position: relative;
-      width: 100%;
-      height: 100%;
-    }
+    .deck { position: relative; width: 100%; height: 100%; }
     .slide {
       position: absolute;
       inset: 0;
-      padding: 54px 72px;
+      padding: 64px 88px;
       display: none;
       flex-direction: column;
       justify-content: center;
       background:
-        radial-gradient(circle at 12% 18%, rgba(6, 182, 212, 0.16), transparent 42%),
-        radial-gradient(circle at 88% 82%, rgba(244, 63, 94, 0.12), transparent 42%),
-        radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.9), #020617);
+        radial-gradient(circle at 15% 18%, rgba(6, 182, 212, 0.18), transparent 45%),
+        radial-gradient(circle at 85% 82%, rgba(244, 63, 94, 0.14), transparent 45%),
+        #020617;
     }
     .slide.active {
       display: flex;
-      animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      animation: fadeUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
     }
-    @keyframes slideIn {
-      from { opacity: 0; transform: translateY(8px); }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
       to { opacity: 1; transform: translateY(0); }
     }
-
-    /* Header & Typography */
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
+    .pill {
+      display: inline-block;
       width: fit-content;
-      padding: 6px 14px;
+      padding: 7px 16px;
       border-radius: 999px;
-      background: rgba(6, 182, 212, 0.12);
-      border: 1px solid rgba(34, 211, 238, 0.38);
-      color: #67e8f9;
-      font-size: 12px;
-      font-weight: 700;
+      font-size: 13px;
+      font-weight: 800;
       letter-spacing: 0.08em;
       text-transform: uppercase;
-      margin-bottom: 18px;
+      background: rgba(6, 182, 212, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      color: #67e8f9;
+      margin-bottom: 22px;
     }
-    .eyebrow.rose {
-      background: rgba(244, 63, 94, 0.12);
-      border-color: rgba(251, 113, 133, 0.4);
-      color: #fda4af;
-    }
-    .eyebrow.emerald {
-      background: rgba(16, 185, 129, 0.12);
-      border-color: rgba(52, 211, 153, 0.4);
-      color: #6ee7b7;
-    }
-    .eyebrow.amber {
-      background: rgba(245, 158, 11, 0.12);
-      border-color: rgba(251, 191, 36, 0.4);
-      color: #fcd34d;
-    }
+    .pill.rose { background: rgba(244, 63, 94, 0.14); border-color: rgba(251, 113, 133, 0.4); color: #fda4af; }
+    .pill.emerald { background: rgba(16, 185, 129, 0.14); border-color: rgba(52, 211, 153, 0.4); color: #6ee7b7; }
+    .pill.amber { background: rgba(245, 158, 11, 0.14); border-color: rgba(251, 191, 36, 0.4); color: #fcd34d; }
 
-    h1 {
-      font-size: 72px;
-      font-weight: 900;
-      letter-spacing: -0.03em;
-      line-height: 1.04;
-      margin-bottom: 18px;
-    }
-    h2 {
-      font-size: 40px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      line-height: 1.15;
-      margin-bottom: 24px;
-      color: #f8fafc;
-    }
+    h1 { font-size: 86px; font-weight: 900; letter-spacing: -0.04em; line-height: 1.02; margin-bottom: 20px; }
+    h2 { font-size: 50px; font-weight: 900; letter-spacing: -0.03em; line-height: 1.1; margin-bottom: 34px; }
     .grad {
-      background: linear-gradient(95deg, #22d3ee 0%, #60a5fa 50%, #fb7185 100%);
+      background: linear-gradient(95deg, #22d3ee, #60a5fa, #fb7185);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
-    .lead {
-      font-size: 21px;
-      line-height: 1.5;
-      color: #cbd5e1;
-      max-width: 840px;
-    }
+    .sub { font-size: 26px; color: #cbd5e1; line-height: 1.4; max-width: 780px; font-weight: 500; }
 
-    /* Grids & Cards */
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+    .g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+    .g3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+    .g4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
 
     .card {
-      background: rgba(15, 23, 42, 0.78);
+      background: rgba(15, 23, 42, 0.8);
       border: 1px solid rgba(51, 65, 85, 0.75);
-      border-radius: 20px;
-      padding: 24px;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
+      border-radius: 24px;
+      padding: 32px;
     }
-    .card.highlight {
-      border-color: rgba(34, 211, 238, 0.45);
-      background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(8, 51, 68, 0.45));
+    .card.glow {
+      border-color: rgba(34, 211, 238, 0.5);
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.92), rgba(8, 51, 68, 0.48));
+      box-shadow: 0 24px 60px rgba(6, 182, 212, 0.12);
     }
-    .card h3 {
-      font-size: 19px;
-      font-weight: 700;
-      margin-bottom: 10px;
-      color: #f1f5f9;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .card p, .card li {
-      font-size: 15px;
-      line-height: 1.55;
-      color: #94a3b8;
-    }
-    .card strong { color: #e2e8f0; }
-    .card ul { padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
-
-    .stat-num {
-      font-size: 44px;
+    .big-num {
+      font-size: 58px;
       font-weight: 900;
       line-height: 1;
-      margin-bottom: 8px;
-      background: linear-gradient(90deg, #22d3ee, #38bdf8);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
+      margin-bottom: 12px;
+      color: #22d3ee;
     }
-    .tag-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .tag {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 4px 10px;
-      border-radius: 8px;
-      background: rgba(30, 41, 59, 0.9);
-      border: 1px solid rgba(71, 85, 105, 0.6);
-      color: #cbd5e1;
-    }
+    .big-num.rose { color: #fb7185; }
+    .big-num.emerald { color: #34d399; }
+    .card-title { font-size: 24px; font-weight: 800; color: #f8fafc; margin-bottom: 10px; }
+    .card-desc { font-size: 18px; line-height: 1.45; color: #94a3b8; }
 
-    /* Gesture Table */
-    .gesture-list { display: flex; flex-direction: column; gap: 12px; }
-    .gesture-item {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      padding: 12px 16px;
-      border-radius: 14px;
-      background: rgba(2, 6, 23, 0.65);
-      border: 1px solid rgba(51, 65, 85, 0.6);
-    }
-    .gesture-emoji { font-size: 26px; width: 38px; text-align: center; }
-    .gesture-title { font-size: 15px; font-weight: 700; color: #f8fafc; }
-    .gesture-desc { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+    .emoji-xl { font-size: 46px; margin-bottom: 14px; display: block; }
 
-    /* Architecture Flow */
-    .arch-flow {
+    .flow {
       display: grid;
-      grid-template-columns: 1fr 40px 1fr 40px 1fr 40px 1fr;
+      grid-template-columns: 1fr 36px 1fr 36px 1fr 36px 1fr;
       align-items: center;
-      gap: 8px;
-      margin-top: 10px;
+      gap: 10px;
     }
-    .arch-arrow { text-align: center; font-size: 24px; color: #22d3ee; font-weight: 900; }
+    .arrow { text-align: center; font-size: 28px; font-weight: 900; color: #22d3ee; }
 
-    /* Footer & Controls */
-    .progress-bar {
+    .progress {
       position: fixed;
       top: 0;
       left: 0;
-      height: 3px;
+      height: 4px;
       background: linear-gradient(90deg, #22d3ee, #fb7185);
-      transition: width 0.3s ease;
+      transition: width 0.25s ease;
       z-index: 60;
     }
-    .footer-brand {
+    .brand {
       position: fixed;
-      bottom: 22px;
-      left: 72px;
-      font-size: 12px;
+      bottom: 24px;
+      left: 88px;
+      font-size: 13px;
+      font-weight: 700;
       color: #64748b;
-      font-weight: 600;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.05em;
     }
     .controls {
       position: fixed;
       bottom: 18px;
-      right: 36px;
+      right: 40px;
       display: flex;
       align-items: center;
       gap: 10px;
@@ -216,346 +130,237 @@
       background: rgba(15, 23, 42, 0.9);
       border: 1px solid #334155;
       color: #f8fafc;
-      padding: 8px 14px;
-      border-radius: 10px;
+      padding: 9px 16px;
+      border-radius: 12px;
       cursor: pointer;
       font-weight: 700;
-      font-size: 13px;
-      transition: all 0.15s;
+      font-size: 14px;
     }
     .controls button:hover { border-color: #22d3ee; color: #22d3ee; }
-    .counter { font-size: 13px; color: #94a3b8; font-weight: 700; min-width: 54px; text-align: center; }
-
-    @media print {
-      html, body { overflow: visible; height: auto; width: 1280px; }
-      .deck { width: 1280px; }
-      .slide {
-        position: relative !important;
-        display: flex !important;
-        opacity: 1 !important;
-        transform: none !important;
-        animation: none !important;
-        width: 1280px;
-        height: 719px;
-        page-break-after: always;
-        break-after: page;
-        page-break-inside: avoid;
-      }
-      .slide:last-child {
-        page-break-after: auto;
-        break-after: auto;
-      }
-      .controls, .progress-bar, .footer-brand { display: none !important; }
-    }
+    .counter { font-size: 14px; color: #94a3b8; font-weight: 700; min-width: 52px; text-align: center; }
   </style>
 </head>
 <body>
-  <div class="progress-bar" id="progressBar" style="width: 10%;"></div>
+  <div class="progress" id="progress" style="width: 12.5%;"></div>
 
   <div class="deck">
-    <!-- SLIDE 1: COVER -->
+    <!-- 1. COVER -->
     <section class="slide active">
-      <span class="eyebrow">AKHU Hackathon | League 2 • EdTech Track</span>
+      <span class="pill">AKHU Hackathon | League 2 • EdTech</span>
       <h1><span class="grad">VisoLab</span></h1>
-      <p class="lead">
-        Oddiy veb-kamera va sun’iy intellekt yordamida <strong>havoda qo‘l harakatlari bilan boshqariladigan</strong> fotorealistik 3D AR virtual laboratoriya.
-      </p>
-      <div class="grid-4" style="margin-top: 38px;">
-        <div class="card highlight">
-          <div class="stat-num">$0</div>
-          <p><strong>Qo‘shimcha jihoz</strong><br/>VR ko‘zoynaksiz ishlaydi</p>
+      <p class="sub">Havoda qo‘l bilan boshqariladigan 3D AR virtual laboratoriya.</p>
+      <div class="g3" style="margin-top: 48px; max-width: 900px;">
+        <div class="card glow">
+          <div class="big-num">$0</div>
+          <div class="card-title">Qo‘shimcha jihoz</div>
+          <div class="card-desc">VR ko‘zoynaksiz, oddiy kamera</div>
         </div>
         <div class="card">
-          <div class="stat-num">4 ta</div>
-          <p><strong>3D Laboratoriya</strong><br/>Anatomiya, Math, Fizika, Koinot</p>
+          <div class="big-num emerald">4 ta</div>
+          <div class="card-title">3D Laboratoriya</div>
+          <div class="card-desc">Anatomiya, Math, Fizika, Koinot</div>
         </div>
         <div class="card">
-          <div class="stat-num">21</div>
-          <p><strong>AI Nuqta</strong><br/>1 va 2 qo‘l real-vaqt kuzatuvi</p>
-        </div>
-        <div class="card">
-          <div class="stat-num">100%</div>
-          <p><strong>Brauzerda</strong><br/>HTTPS jonli demo tayyor</p>
+          <div class="big-num rose">21 nuqta</div>
+          <div class="card-title">AI Qo‘l Kuzatuvi</div>
+          <div class="card-desc">1 va 2 qo‘l real-vaqtda</div>
         </div>
       </div>
     </section>
 
-    <!-- SLIDE 2: MUAMMO -->
+    <!-- 2. MUAMMO -->
     <section class="slide">
-      <span class="eyebrow rose">Muammo (Problem Statement)</span>
-      <h2>Ta’limda nazariya va amaliyot o‘rtasidagi bo‘shliq</h2>
-      <div class="grid-3">
+      <span class="pill rose">Muammo</span>
+      <h2>Nazariya bor, <span class="grad">amaliyot yo‘q.</span></h2>
+      <div class="g3">
         <div class="card">
-          <h3>💸 Qimmat Laboratoriyalar</h3>
-          <p>Maktab va universitetlarda real anatomik maketlar, fizik stendlar va <strong>$3,000+</strong> lik VR ko‘zoynaklar yetishmaydi.</p>
+          <div class="big-num rose">$3,000+</div>
+          <div class="card-title">Qimmat jihozlar</div>
+          <div class="card-desc">Maktab va OTMlarda real maketlar va VR yetishmaydi.</div>
         </div>
         <div class="card">
-          <h3>📖 Tekis 2D Rasmlar</h3>
-          <p>O‘quvchilar inson yuragi, 3D matematik sirtlar va atom tuzilishini faqat kitobdagi statik rasmlardan yodlashga majbur.</p>
+          <div class="big-num">2D</div>
+          <div class="card-title">Tekis rasmlar</div>
+          <div class="card-desc">Talaba yurak yoki atomni faqat yassi rasmdan yodlaydi.</div>
         </div>
         <div class="card">
-          <h3>📉 Past Qiziqish va Esda Qolish</h3>
-          <p>Amaliy tajribasiz o‘rganilgan murakkab mavzular tez unutiladi va talabalarda fanga qiziqishni pasaytiradi.</p>
-        </div>
-      </div>
-      <div class="card highlight" style="margin-top: 22px; display: flex; justify-content: space-between; align-items: center;">
-        <p style="font-size: 17px; color: #e2e8f0;">
-          <strong>Asosiy savol:</strong> Qanday qilib har bir o‘quvchiga <em>hech qanday qimmat uskunalar sotib olmasdan</em> interaktiv 3D laboratoriya berish mumkin?
-        </p>
-      </div>
-    </section>
-
-    <!-- SLIDE 3: YECHIM -->
-    <section class="slide">
-      <span class="eyebrow">Yechim (Our Solution)</span>
-      <h2>Har bir noutbuk — <span class="grad">3D AR Laboratoriya</span></h2>
-      <div class="grid-2">
-        <div class="card highlight">
-          <h3>🎥 Full-Screen AR Muhit</h3>
-          <ul>
-            <li>Brauzer ochilishi bilan veb-kamera orqali <strong>to‘liq ekranli AR foni</strong> yoqiladi — 3D jismlar xuddi sizning oldingizda havoda suzib turadi.</li>
-            <li><strong>Anti-Camera Guard:</strong> Xona qorong‘i yoki kamera xira bo‘lsa, tizim avtomatik ogohlantirib sichqoncha rejimiga o‘tkazadi.</li>
-            <li>Ortiqcha sarlavha va panellarsiz toza interfeys — faqat <strong>Menyu</strong> va <strong>Tools</strong> tugmalari.</li>
-          </ul>
-        </div>
-        <div class="card">
-          <h3>🎓 Ta’limiy Ekotizim</h3>
-          <ul>
-            <li><strong>Kontekstual 3D Izoh:</strong> Qism tanlanganda aynan o‘sha qism yonida ma’lumot chiqadi.</li>
-            <li><strong>🎤 Ovozli Tushuntiruvchi:</strong> Tanlangan qismni ovoz chiqarib tushuntirib beradi.</li>
-            <li><strong>🏆 3D Amaliy Imtihon:</strong> O‘quvchi so‘ralgan qismni to‘g‘ridan-to‘g‘ri 3D modeldan topadi.</li>
-            <li><strong>🌐 3 til + Dark/Light:</strong> O‘zbek, Ingliz va Rus tillarida.</li>
-          </ul>
+          <div class="big-num emerald">0%</div>
+          <div class="card-title">Interaktivlik</div>
+          <div class="card-desc">Amaliy tajribasiz bilim tez unutiladi.</div>
         </div>
       </div>
     </section>
 
-    <!-- SLIDE 4: INNOVATSIYA (HAND TRACKING) -->
+    <!-- 3. YECHIM -->
     <section class="slide">
-      <span class="eyebrow amber">Innovatsiya • Apple Vision Pro Uslubi</span>
-      <h2>1 va 2 Qo‘l Bilan Aniq, Silliq Boshqaruv</h2>
-      <div class="grid-2">
+      <span class="pill">Yechim</span>
+      <h2>Oddiy veb-kamera = <span class="grad">3D AR Laboratoriya</span></h2>
+      <div class="g3">
+        <div class="card glow">
+          <span class="emoji-xl">🎥</span>
+          <div class="card-title">To‘liq Ekran AR</div>
+          <div class="card-desc">3D jism sizning oldingizda havoda suzadi.</div>
+        </div>
         <div class="card">
-          <h3>☝️ 1 Qo‘l Rejimi (Pinch-to-Grab Clutch)</h3>
-          <div class="gesture-list" style="margin-top: 14px;">
-            <div class="gesture-item">
-              <div class="gesture-emoji">🤏</div>
-              <div>
-                <div class="gesture-title">Chimchilab ushlab surish</div>
-                <div class="gesture-desc">3D jismni silliq aylantirish (qo‘yib yuborganda joyida to‘xtaydi)</div>
-              </div>
-            </div>
-            <div class="gesture-item">
-              <div class="gesture-emoji">✌️</div>
-              <div>
-                <div class="gesture-title">Ikki barmoq (Tepaga / Pastga)</div>
-                <div class="gesture-desc">1 qo‘lda yaqinlashtirish (Zoom In) va uzoqlashtirish (Zoom Out)</div>
-              </div>
-            </div>
-            <div class="gesture-item">
-              <div class="gesture-emoji">☝️</div>
-              <div>
-                <div class="gesture-title">Ko‘rsatkich barmoq</div>
-                <div class="gesture-desc">Yashil lazer nishon orqali kerakli qismni tanlash</div>
-              </div>
-            </div>
+          <span class="emoji-xl">🛡️</span>
+          <div class="card-title">Anti-Camera Guard</div>
+          <div class="card-desc">Kamera xira bo‘lsa, sichqoncha rejimiga o‘tkazadi.</div>
+        </div>
+        <div class="card">
+          <span class="emoji-xl">🎤</span>
+          <div class="card-title">Ovozli AI & Imtihon</div>
+          <div class="card-desc">Har bir qismni tushuntiradi va 3D da tekshiradi.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. QO'L BOSHQARUVI -->
+    <section class="slide">
+      <span class="pill amber">Innovatsiya • Apple Vision Pro Uslubi</span>
+      <h2>Havoda aniq, silliq qo‘l boshqaruvi</h2>
+      <div class="g4">
+        <div class="card glow">
+          <span class="emoji-xl">🤏</span>
+          <div class="card-title">Chimchilash</div>
+          <div class="card-desc">Ushlab aylantirish; qo‘yib yuborsangiz to‘xtaydi.</div>
+        </div>
+        <div class="card">
+          <span class="emoji-xl">✌️</span>
+          <div class="card-title">Ikki barmoq</div>
+          <div class="card-desc">Tepaga / pastga surib 1 qo‘lda Zoom.</div>
+        </div>
+        <div class="card">
+          <span class="emoji-xl">☝️</span>
+          <div class="card-title">Ko‘rsatkich</div>
+          <div class="card-desc">Lazer orqali qismni tanlash va izoh olish.</div>
+        </div>
+        <div class="card">
+          <span class="emoji-xl">🙌</span>
+          <div class="card-title">2 Qo‘l Rejimi</div>
+          <div class="card-desc">Ikki qo‘lda chimchilab Zoom & aylantirish.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 4 TA LAB -->
+    <section class="slide">
+      <span class="pill emerald">Ishlaydigan Demo • 4 ta Fan</span>
+      <h2>To‘liq ishlaydigan 4 ta 3D laboratoriya</h2>
+      <div class="g4">
+        <div class="card glow">
+          <span class="emoji-xl">❤️</span>
+          <div class="card-title">Anatomiya</div>
+          <div class="card-desc">ZBrush Yurak • 11 qism • Rentgen X-Ray • EKG & Lub-Dub.</div>
+        </div>
+        <div class="card">
+          <span class="emoji-xl">📈</span>
+          <div class="card-title">Matematika 3D</div>
+          <div class="card-desc">XYZ fazoda z = f(x,y,t) • Istalgan formula.</div>
+        </div>
+        <div class="card">
+          <span class="emoji-xl">⚛️</span>
+          <div class="card-title">Fizika</div>
+          <div class="card-desc">H, He, C, O atomlari • Elektron izlari.</div>
+        </div>
+        <div class="card">
+          <span class="emoji-xl">🪐</span>
+          <div class="card-title">Astronomiya</div>
+          <div class="card-desc">2,000 yulduz • Teksturali sayyoralar.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 6. TEXNIK ARXITEKTURA -->
+    <section class="slide">
+      <span class="pill">Texnik Arxitektura</span>
+      <h2>100% Brauzerda. Oflayn AI. Maxfiy.</h2>
+      <div class="flow">
+        <div class="card">
+          <div class="card-title">1. WebRTC</div>
+          <div class="card-desc">Kamera + yorug‘lik nazorati</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="card glow">
+          <div class="card-title">2. MediaPipe</div>
+          <div class="card-desc">Lokal WASM • 21 nuqta</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="card">
+          <div class="card-title">3. Three.js</div>
+          <div class="card-desc">PBR 3D + Raycasting</div>
+        </div>
+        <div class="arrow">→</div>
+        <div class="card">
+          <div class="card-title">4. React 19</div>
+          <div class="card-desc">Audio + UI (UZ/EN/RU)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 7. ROADMAP (24H MVP -> KELAJAK) -->
+    <section class="slide">
+      <span class="pill emerald">Rivojlanish Rejasi (Roadmap)</span>
+      <h2>Bugun — 24 soatlik MVP. <span class="grad">Ertaga — katta ekotizim.</span></h2>
+      <div class="g2">
+        <div class="card glow">
+          <div class="card-title">✅ Bugun tayyor (Bir necha soatda)</div>
+          <div class="card-desc" style="margin-top: 10px;">
+            • 4 ta 3D laboratoriya (Yurak X-Ray, Math, Atom, Koinot)<br/>
+            • 1 va 2 qo‘lli AI boshqaruv + Sichqoncha zaxirasi<br/>
+            • 3D Imtihon, Ovozli izoh va Jonli HTTPS sayt
           </div>
         </div>
-        <div class="card highlight">
-          <h3>🙌 2 Qo‘l Rejimi & Signal Filtrlari</h3>
-          <div class="gesture-list" style="margin-top: 14px;">
-            <div class="gesture-item">
-              <div class="gesture-emoji">🤏🤏</div>
-              <div>
-                <div class="gesture-title">Ikki qo‘lda chimchilab tortish</div>
-                <div class="gesture-desc">Tony Stark uslubida ikki qo‘l bilan Zoom va aylantirish</div>
-              </div>
-            </div>
-            <div class="gesture-item">
-              <div class="gesture-emoji">🛡️</div>
-              <div>
-                <div class="gesture-title">Scale-Invariant + Hysteresis + Debounce</div>
-                <div class="gesture-desc">Kaft o‘lchamiga moslashuvchi filtrlar mayda qaltirash va bexosdan sakrashni yo‘qotadi</div>
-              </div>
-            </div>
+        <div class="card">
+          <div class="card-title">🚀 Keyingi bosqichda qo‘shamiz</div>
+          <div class="card-desc" style="margin-top: 10px;">
+            • <strong>To‘liq Anatomiya:</strong> Miya, o‘pka, skelet, ko‘z<br/>
+            • <strong>3D Kimyo:</strong> Molekulalar va jonli reaksiyalar<br/>
+            • <strong>O‘qituvchi LMS:</strong> Sinf nazorati va elektron doska
           </div>
         </div>
       </div>
     </section>
 
-    <!-- SLIDE 5: 4 TA LABORATORIYA -->
+    <!-- 8. LIVE DEMO & Q&A -->
     <section class="slide">
-      <span class="eyebrow emerald">Ishlaydigan Demo • 4 ta Fan</span>
-      <h2>Bitta Platformada 4 ta Chuqur 3D Simulyatsiya</h2>
-      <div class="grid-4">
-        <div class="card highlight">
-          <h3>❤️ Anatomiya</h3>
-          <p><strong>Fotorealistik 3D Yurak</strong> (ZBrush PBR tekstura).</p>
-          <div class="tag-row">
-            <span class="tag">11 qism (Explode)</span>
-            <span class="tag">🩻 Rentgen (X-Ray)</span>
-            <span class="tag">EKG + Aritmiya</span>
-            <span class="tag">💓 Lub-Dub tovush</span>
+      <span class="pill">Jonli Demo & Savol-Javob</span>
+      <h1><span class="grad">Rahmat!</span></h1>
+      <p class="sub">Endi jonli demoni ko‘rsatamiz.</p>
+      <div class="g2" style="margin-top: 40px;">
+        <div class="card glow">
+          <div class="card-title">🌐 Jonli Sayt (HTTPS)</div>
+          <div class="card-desc" style="color: #22d3ee; font-weight: 800; font-size: 22px;">
+            https://amiriyy.github.io/visolab/
           </div>
         </div>
         <div class="card">
-          <h3>📈 Matematika 3D</h3>
-          <p>XYZ koordinata fazosida <strong>z = f(x, y, t)</strong> sirtlari.</p>
-          <div class="tag-row">
-            <span class="tag">4 ta shablon</span>
-            <span class="tag">✍️ O‘z formulangiz</span>
-            <span class="tag">Wireframe</span>
-            <span class="tag">Jonli to‘lqin</span>
-          </div>
-        </div>
-        <div class="card">
-          <h3>⚛️ Fizika</h3>
-          <p><strong>H, He, C, O</strong> atomlarining kvant-orbital tuzilishi.</p>
-          <div class="tag-row">
-            <span class="tag">Proton / Neytron</span>
-            <span class="tag">Elektron izlari</span>
-            <span class="tag">Atom ma’lumoti</span>
-          </div>
-        </div>
-        <div class="card">
-          <h3>🪐 Astronomiya</h3>
-          <p>2,000 yulduzli kosmosda <strong>Quyosh tizimi</strong>.</p>
-          <div class="tag-row">
-            <span class="tag">Teksturali sayyoralar</span>
-            <span class="tag">Quyosh toji</span>
-            <span class="tag">Bosib ma’lumot olish</span>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- SLIDE 6: YURAK SIMULYATORI CHUQUR -->
-    <section class="slide">
-      <span class="eyebrow rose">Flagman Modul • Tibbiy Simulyator</span>
-      <h2>Anatomiya: Haqiqiy Tibbiy Tajriba</h2>
-      <div class="grid-3">
-        <div class="card">
-          <h3>🩻 Rentgen (X-Ray) & Qismlarga Ajratish</h3>
-          <p>Tashqi yurak mushagini shaffof gologrammaga aylantirib, <strong>arterial va venoz qon oqimini</strong> ko‘ring yoki 11 ta qismga ajrating.</p>
-        </div>
-        <div class="card highlight">
-          <h3>📈 Klinik Holatlar + EKG</h3>
-          <p><strong>Normal (72)</strong>, <strong>Sport (135)</strong>, <strong>Uyqu (52)</strong> va <strong>Aritmiya</strong> holatlarini almashtiring — EKG grafigi va 💓 <strong>Lub-Dub tovushi</strong> real vaqtda o‘zgaradi.</p>
-        </div>
-        <div class="card">
-          <h3>🎯 Nuqtasiz Raycasting</h3>
-          <p>Yurak ustida ortiqcha nuqtalar yo‘q — ko‘rinmas 11 qismli anatomik kollayder orqali yurakning istalgan qismiga ishora qilib o‘rganing.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- SLIDE 7: TEXNIK ARXITEKTURA -->
-    <section class="slide">
-      <span class="eyebrow">Texnik Amalga Oshirish</span>
-      <h2>100% Brauzerda Ishlovchi Tezkor Arxitektura</h2>
-      <div class="arch-flow">
-        <div class="card">
-          <h3>1. Kamera</h3>
-          <p>WebRTC <code>getUserMedia</code> + <strong>Anti-Camera Guard</strong> (yorug‘lik va aniqlik nazorati).</p>
-        </div>
-        <div class="arch-arrow">→</div>
-        <div class="card highlight">
-          <h3>2. MediaPipe AI</h3>
-          <p>Lokal WASM + <code>hand_landmarker.task</code> (internetsiz ham 21 nuqtani aniqlaydi).</p>
-        </div>
-        <div class="arch-arrow">→</div>
-        <div class="card">
-          <h3>3. Three.js 3D</h3>
-          <p><code>GLTFLoader</code>, PBR teksturalar, Raycaster, 3D → 2D koordinata proyeksiyasi.</p>
-        </div>
-        <div class="arch-arrow">→</div>
-        <div class="card">
-          <h3>4. Audio & UI</h3>
-          <p>Web Audio API (Lub-Dub), Speech Synthesis, React 19 + TypeScript + Tailwind v4.</p>
-        </div>
-      </div>
-      <div class="card" style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center;">
-        <p><strong>Maxfiylik va Tezlik:</strong> Kamera tasviri hech qanday serverga yuborilmaydi — barcha AI hisob-kitoblari foydalanuvchi qurilmasining o‘zida bajariladi.</p>
-      </div>
-    </section>
-
-    <!-- SLIDE 8: AMALIY TA'SIR -->
-    <section class="slide">
-      <span class="eyebrow emerald">Amaliy Ta’sir va Rivojlanish Rejasi</span>
-      <h2>Bugun — 24 soatlik MVP. Ertaga — to‘liq EdTech ekotizimi</h2>
-      <div class="grid-2">
-        <div class="card highlight">
-          <h3>🌍 Amaliy Ta’sir (Impact)</h3>
-          <ul>
-            <li>O‘zbekistondagi <strong>10,000+</strong> maktab va OTMlar uchun $0 xarajatli virtual laboratoriya.</li>
-            <li>Chekka hududlardagi o‘quvchilar ham zamonaviy 3D anatomiya, fizika va matematika tajribalarini bajara oladi.</li>
-            <li>O‘quvchi progressi (<code>O‘rganilgan qismlar</code> va <code>Imtihon bali</code>) avtomatik saqlanadi.</li>
-          </ul>
-        </div>
-        <div class="card">
-          <h3>🚀 Keyingi Bosqich (Roadmap)</h3>
-          <ul>
-            <li><strong>To‘liq Anatomiya & Kimyo:</strong> Inson miyasi, o‘pka, skelet, DNK va 3D kimyoviy reaksiyalar.</li>
-            <li><strong>O‘qituvchi LMS Paneli:</strong> Sinf o‘quvchilari natijalarini kuzatish va 3D imtihon topshiriqlari berish.</li>
-            <li><strong>Maktab & Mobil AR:</strong> Interaktiv doskalar va smartfon kamerasi orqali sinfxona darslari.</li>
-          </ul>
-        </div>
-      </div>
-    </section>
-
-    <!-- SLIDE 9: LIVE DEMO & LINKS -->
-    <section class="slide">
-      <span class="eyebrow">Jonli Demo va Manba Kodi</span>
-      <h2>Hozirning o‘zida sinab ko‘ring!</h2>
-      <div class="grid-2" style="margin-top: 12px;">
-        <div class="card highlight">
-          <h3>🌐 Jonli Sayt (HTTPS Live Demo)</h3>
-          <p style="font-size: 20px; font-weight: 800; color: #22d3ee; margin: 12px 0;">
-            https://visolab.up.railway.app
-          </p>
-          <p>Zaxira oyna: https://amiriyy.github.io/visolab/ — istalgan noutbuk yoki telefondan kamera bilan sinab ko‘ring.</p>
-        </div>
-        <div class="card">
-          <h3>💻 GitHub Repository (Public)</h3>
-          <p style="font-size: 20px; font-weight: 800; color: #f8fafc; margin: 12px 0;">
+          <div class="card-title">💻 GitHub Repository</div>
+          <div class="card-desc" style="color: #f8fafc; font-weight: 800; font-size: 22px;">
             https://github.com/amiriyy/visolab
-          </p>
-          <p>Barcha manba kodi, lokal AI modellari, hackathon davomidagi commit tarixi va ushbu taqdimot fayllari.</p>
+          </div>
         </div>
       </div>
-    </section>
-
-    <!-- SLIDE 10: THANK YOU -->
-    <section class="slide">
-      <span class="eyebrow">E’tiboringiz uchun rahmat!</span>
-      <h1><span class="grad">VisoLab</span></h1>
-      <p class="lead">
-        Nazariyadan amaliyotga — oddiy kamera orqali cheksiz 3D ta’lim.
-      </p>
-      <p style="margin-top: 28px; font-size: 18px; color: #94a3b8;">
-        Savollaringizga javob berishga va jonli demo ko‘rsatishga tayyormiz!
-      </p>
     </section>
   </div>
 
-  <div class="footer-brand">VisoLab • AKHU Hackathon League 2 (EdTech)</div>
+  <div class="brand">VisoLab • AKHU Hackathon League 2 (EdTech)</div>
   <div class="controls">
-    <button onclick="prev()">← Oldingi</button>
-    <span class="counter" id="counter">1 / 10</span>
-    <button onclick="next()">Keyingi →</button>
-    <button onclick="toggleFull()">⛶ To‘liq ekran</button>
+    <button onclick="prev()">←</button>
+    <span class="counter" id="counter">1 / 8</span>
+    <button onclick="next()">→</button>
+    <button onclick="toggleFull()">⛶</button>
   </div>
 
   <script>
     const slides = document.querySelectorAll('.slide');
-    const progressBar = document.getElementById('progressBar');
+    const progress = document.getElementById('progress');
     let idx = 0;
     function show(n) {
       slides[idx].classList.remove('active');
       idx = (n + slides.length) % slides.length;
       slides[idx].classList.add('active');
       document.getElementById('counter').textContent = `${idx + 1} / ${slides.length}`;
-      progressBar.style.width = `${((idx + 1) / slides.length) * 100}%`;
+      progress.style.width = `${((idx + 1) / slides.length) * 100}%`;
     }
     function next() { show(idx + 1); }
     function prev() { show(idx - 1); }
