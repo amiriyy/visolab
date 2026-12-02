@@ -543,7 +543,7 @@
     <button onclick="prev()">← Oldingi</button>
     <span class="counter" id="counter">1 / 10</span>
     <button onclick="next()">Keyingi →</button>
-    <button onclick="window.print()">PDF Saqlash</button>
+    <button onclick="toggleFull()">⛶ To‘liq ekran</button>
   </div>
 
   <script>
@@ -559,9 +559,14 @@
     }
     function next() { show(idx + 1); }
     function prev() { show(idx - 1); }
+    function toggleFull() {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    }
     window.addEventListener('keydown', (e) => {
       if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') next();
       if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev();
+      if (e.key === 'f' || e.key === 'F') toggleFull();
     });
   </script>
 </body>

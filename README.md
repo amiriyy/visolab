@@ -68,6 +68,7 @@ Brauzerda oching: `http://localhost:5173`
 
 ---
 
-## 📄 Taqdimot (Pitch Presentation)
+## 📄 Taqdimot (Interactive Pitch Deck)
 
-Loyiha taqdimoti [`presentation/VisoLab_Pitch.html`](presentation/VisoLab_Pitch.html) faylida joylashgan (istalgan brauzerda ochib, strelkalar bilan varaqlash va `Ctrl+P` orqali PDF ga saqlash mumkin).
+- **Jonli veb-taqdimot:** https://amiriyy.github.io/visolab/pitch.html *(klaviatura strelkalari `←` `→` va `F` to‘liq ekran bilan ishlaydi)*
+- **Repo ichidagi fayl:** [`presentation/VisoLab_Pitch.html`](presentation/VisoLab_Pitch.html)
