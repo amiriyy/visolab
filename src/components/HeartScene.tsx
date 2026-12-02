@@ -169,10 +169,11 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     const clickableMeshes: THREE.Mesh[] = [];
     const realHeartMats: THREE.MeshStandardMaterial[] = [];
 
+    const base = import.meta.env.BASE_URL;
     const loader = new GLTFLoader();
 
     loader.load(
-      '/models/heart_real.glb',
+      `${base}models/heart_real.glb`,
       (gltf) => {
         const model = gltf.scene;
         const box = new THREE.Box3().setFromObject(model);
@@ -213,7 +214,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       }
     );
 
-    loader.load('/models/heart.glb', (gltf) => {
+    loader.load(`${base}models/heart.glb`, (gltf) => {
       const model = gltf.scene;
       const box = new THREE.Box3().setFromObject(model);
       const size = new THREE.Vector3();

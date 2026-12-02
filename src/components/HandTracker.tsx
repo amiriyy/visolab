@@ -201,12 +201,13 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
       try {
         onStatusChangeRef.current('loading');
 
-        const vision = await FilesetResolver.forVisionTasks('/wasm');
+        const base = import.meta.env.BASE_URL;
+        const vision = await FilesetResolver.forVisionTasks(`${base}wasm`);
         if (cancelled) return;
 
         handLandmarker = await HandLandmarker.createFromOptions(vision, {
           baseOptions: {
-            modelAssetPath: '/models/hand_landmarker.task',
+            modelAssetPath: `${base}models/hand_landmarker.task`,
             delegate: 'GPU',
           },
           runningMode: 'VIDEO',

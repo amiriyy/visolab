@@ -1,6 +1,7 @@
 # 🧬 VisoLab — Havoda Qo‘l Bilan Boshqariladigan 3D Virtual Laboratoriya
 
 > **AKHU Hackathon | League 2** — **EdTech** yo‘nalishi uchun yaratilgan loyiha.
+> 🌐 **Live Demo (HTTPS):** https://amiriyy.github.io/visolab/
 
 **VisoLab** — oddiy veb-kamera va sun’iy intellekt (Computer Vision) yordamida **VR ko‘zoynaksiz** ishlaydigan interaktiv 3D virtual laboratoriya platformasi. O‘quvchilar va talabalar havoda qo‘l harakatlari bilan fotorealistik 3D anatomik organlarni, matematik koordinata sirtlarini, atom tuzilishini va quyosh tizimini jonli boshqarib, nazariy bilimlarni amaliyotda ko‘rishlari mumkin.
 
