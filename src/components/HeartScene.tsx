@@ -251,48 +251,52 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       wrapper.add(model);
       dissectHeartGroup.add(wrapper);
 
+      const rawMeshes: THREE.Mesh[] = [];
       model.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
-          const mesh = obj as THREE.Mesh;
-          mesh.userData.partId = mesh.name;
-          clickableMeshes.push(mesh);
-
-          if (Array.isArray(mesh.material)) {
-            mesh.material = mesh.material.map((m) => m.clone());
-          } else if (mesh.material) {
-            mesh.material = mesh.material.clone();
-          }
-
-          mesh.geometry.computeBoundingBox();
-          const mCenter = new THREE.Vector3();
-          if (mesh.geometry.boundingBox) {
-            mesh.geometry.boundingBox.getCenter(mCenter);
-          }
-          const dir = mCenter.clone().sub(center);
-          if (dir.lengthSq() < 0.0001) dir.set(0, 0.2, 0.2);
-          dir.normalize().multiplyScalar(0.55 / scale);
-
-          const outlineMat = new THREE.MeshBasicMaterial({
-            color: 0xfbbf24,
-            wireframe: true,
-            transparent: true,
-            opacity: 0.55,
-          });
-          const outlineMesh = new THREE.Mesh(mesh.geometry, outlineMat);
-          outlineMesh.visible = false;
-          outlineMesh.scale.setScalar(1.015);
-          mesh.add(outlineMesh);
-
-          meshRecords.push({
-            id: mesh.name,
-            mesh,
-            outlineMesh,
-            basePos: mesh.position.clone(),
-            explodeVec: dir,
-            baseScale: mesh.scale.clone(),
-          });
+          rawMeshes.push(obj as THREE.Mesh);
         }
       });
+
+      for (const mesh of rawMeshes) {
+        mesh.userData.partId = mesh.name;
+        clickableMeshes.push(mesh);
+
+        if (Array.isArray(mesh.material)) {
+          mesh.material = mesh.material.map((m) => m.clone());
+        } else if (mesh.material) {
+          mesh.material = mesh.material.clone();
+        }
+
+        mesh.geometry.computeBoundingBox();
+        const mCenter = new THREE.Vector3();
+        if (mesh.geometry.boundingBox) {
+          mesh.geometry.boundingBox.getCenter(mCenter);
+        }
+        const dir = mCenter.clone().sub(center);
+        if (dir.lengthSq() < 0.0001) dir.set(0, 0.2, 0.2);
+        dir.normalize().multiplyScalar(0.55 / scale);
+
+        const outlineMat = new THREE.MeshBasicMaterial({
+          color: 0xfbbf24,
+          wireframe: true,
+          transparent: true,
+          opacity: 0.55,
+        });
+        const outlineMesh = new THREE.Mesh(mesh.geometry, outlineMat);
+        outlineMesh.visible = false;
+        outlineMesh.scale.setScalar(1.015);
+        mesh.add(outlineMesh);
+
+        meshRecords.push({
+          id: mesh.name,
+          mesh,
+          outlineMesh,
+          basePos: mesh.position.clone(),
+          explodeVec: dir,
+          baseScale: mesh.scale.clone(),
+        });
+      }
     });
 
     // Blood Flow Particles
@@ -550,8 +554,10 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
           mat.transparent = isXray;
           mat.opacity = isXray ? 0.32 : 1.0;
           mat.depthWrite = !isXray;
-          mat.emissive.setHex(isXray ? 0x0891b2 : 0x000000);
-          mat.emissiveIntensity = isXray ? 0.45 : 0;
+          if (mat.emissive) {
+            mat.emissive.setHex(isXray ? 0x0891b2 : 0x000000);
+            mat.emissiveIntensity = isXray ? 0.45 : 0;
+          }
         }
       }
 

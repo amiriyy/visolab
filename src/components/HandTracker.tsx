@@ -238,7 +238,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
         }
 
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: 1280, height: 720, facingMode: 'user' },
+          video: { width: 640, height: 480, facingMode: 'user' },
           audio: false,
         });
 
@@ -256,6 +256,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
 
         let lastVideoTime = -1;
         let lastQualityCheck = 0;
+        let lastDetectTime = 0;
 
         const stabilize = (raw: GestureType, slot: 1 | 2): GestureType => {
           const d = debounceRef.current;
@@ -326,33 +327,12 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
             }
 
             const ctx = canvas.getContext('2d');
-            if (ctx) {
+            if (ctx && vid.currentTime !== lastVideoTime && now - lastDetectTime >= 33) {
+              lastVideoTime = vid.currentTime;
+              lastDetectTime = now;
               ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-              if (arBgRef.current) {
-                const vidRatio = vid.videoWidth / (vid.videoHeight || 1);
-                const canRatio = canvas.width / (canvas.height || 1);
-                let drawW = canvas.width;
-                let drawH = canvas.height;
-                let offsetX = 0;
-                let offsetY = 0;
-                if (canRatio > vidRatio) {
-                  drawH = canvas.width / vidRatio;
-                  offsetY = (canvas.height - drawH) / 2;
-                } else {
-                  drawW = canvas.height * vidRatio;
-                  offsetX = (canvas.width - drawW) / 2;
-                }
-
-                ctx.save();
-                ctx.scale(-1, 1);
-                ctx.globalAlpha = 0.42;
-                ctx.drawImage(vid, -offsetX - drawW, offsetY, drawW, drawH);
-                ctx.restore();
-              }
-
-              if (vid.currentTime !== lastVideoTime) {
-                lastVideoTime = vid.currentTime;
+              {
                 const result = handLandmarker.detectForVideo(vid, now);
                 const hands = result.landmarks ?? [];
                 const isDualMode = controlModeRef.current === 'dual';
@@ -515,7 +495,16 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
 
   return (
     <>
-      <video ref={videoRef} className="hidden" playsInline muted />
+      <video
+        ref={videoRef}
+        playsInline
+        muted
+        className={
+          enabled && arBackground
+            ? 'pointer-events-none fixed inset-0 z-0 h-full w-full -scale-x-100 object-cover opacity-40'
+            : 'hidden'
+        }
+      />
       <canvas ref={probeCanvasRef} width={64} height={48} className="hidden" />
       {enabled && (
         <canvas
