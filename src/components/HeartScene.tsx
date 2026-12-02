@@ -358,8 +358,8 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     let prevHandX = 0.5;
     let prevHandY = 0.5;
     let prevTwoDist = 0.35;
-    let wasHandActive = false;
-    let wasTwoHandActive = false;
+    let wasPinching = false;
+    let wasTwoPinching = false;
     let lastPointSelectTime = 0;
     const ecgHistory: number[] = new Array(120).fill(0);
     const projVec = new THREE.Vector3();
@@ -412,59 +412,61 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
       drawEcg(phase);
 
-      // Hand Gesture Control
+      // Hand Gesture Control (Apple Vision Pro Pinch-to-Grab Clutch)
       const h = handRef.current;
       if (h.detected) {
-        if (!wasHandActive) {
+        if (h.handCount === 2 && h.twoHandBothPinched) {
+          if (!wasTwoPinching) {
+            prevHandX = h.x;
+            prevHandY = h.y;
+            prevTwoDist = h.twoHandDistance;
+            wasTwoPinching = true;
+          }
+          const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
+          const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
+          const dDist =
+            Math.abs(h.twoHandDistance - prevTwoDist) > 0.0025
+              ? h.twoHandDistance - prevTwoDist
+              : 0;
           prevHandX = h.x;
           prevHandY = h.y;
-          wasHandActive = true;
-        }
-        const dx = h.x - prevHandX;
-        const dy = h.y - prevHandY;
-        prevHandX = h.x;
-        prevHandY = h.y;
-
-        if (h.handCount === 2) {
-          if (!wasTwoHandActive) {
-            prevTwoDist = h.twoHandDistance;
-            wasTwoHandActive = true;
-          }
-          const dDist = h.twoHandDistance - prevTwoDist;
           prevTwoDist = h.twoHandDistance;
 
-          heartRoot.rotation.y += dx * 3.8;
+          heartRoot.rotation.y += dx * 4.2;
           heartRoot.rotation.x = THREE.MathUtils.clamp(
-            heartRoot.rotation.x + dy * 3.0,
+            heartRoot.rotation.x + dy * 3.2,
             -1.1,
             1.1
           );
-
-          if (h.twoHandBothPinched) {
-            const nextExplode = THREE.MathUtils.clamp(explodeRef.current + dDist * 2.8, 0, 1);
-            if (Math.abs(dDist) > 0.002) {
-              onExplodeChangeRef.current(nextExplode);
-            }
-          } else if (Math.abs(dDist) > 0.002) {
-            const nextZ = THREE.MathUtils.clamp(camera.position.z - dDist * 7.5, 2.0, 7.5);
-            camera.position.z = nextZ;
+          if (dDist !== 0) {
+            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 8.5, 2.0, 7.5);
           }
+          wasPinching = false;
           if (pointerDotRef.current) pointerDotRef.current.style.opacity = '0';
         } else {
-          wasTwoHandActive = false;
-          if (h.gesture === 'ROTATE') {
-            heartRoot.rotation.y += dx * 4.5;
+          wasTwoPinching = false;
+          if (h.gesture === 'PINCH') {
+            if (!wasPinching) {
+              prevHandX = h.x;
+              prevHandY = h.y;
+              wasPinching = true;
+            }
+            const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
+            const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
+            prevHandX = h.x;
+            prevHandY = h.y;
+
+            heartRoot.rotation.y += dx * 5.0;
             heartRoot.rotation.x = THREE.MathUtils.clamp(
-              heartRoot.rotation.x + dy * 3.5,
+              heartRoot.rotation.x + dy * 3.8,
               -1.1,
               1.1
             );
-          } else if (h.gesture === 'PINCH') {
-            const nextExplode = THREE.MathUtils.clamp(explodeRef.current + dx * 2.5, 0, 1);
-            if (Math.abs(dx) > 0.002) {
-              onExplodeChangeRef.current(nextExplode);
-            }
-          } else if (h.gesture === 'POINT') {
+          } else {
+            wasPinching = false;
+          }
+
+          if (h.gesture === 'POINT') {
             if (pointerDotRef.current) {
               pointerDotRef.current.style.opacity = '1';
               pointerDotRef.current.style.left = `${h.pointerX * 100}%`;
@@ -481,15 +483,13 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
                 if (partId) onSelectPartRef.current(partId);
               }
             }
-          }
-
-          if (h.gesture !== 'POINT' && pointerDotRef.current) {
+          } else if (pointerDotRef.current) {
             pointerDotRef.current.style.opacity = '0';
           }
         }
       } else {
-        wasHandActive = false;
-        wasTwoHandActive = false;
+        wasPinching = false;
+        wasTwoPinching = false;
         if (pointerDotRef.current) {
           pointerDotRef.current.style.opacity = '0';
         }

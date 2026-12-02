@@ -325,15 +325,13 @@ export function App() {
               : handState.detected
                 ? handState.handCount === 2
                   ? handState.twoHandBothPinched
-                    ? '🤏🤏 Ajratish'
-                    : '🙌 2 Qo‘l: Zoom & Aylantirish'
-                  : handState.gesture === 'POINT'
-                    ? '☝️ Tanlash'
-                    : handState.gesture === 'PINCH'
-                      ? '🤏 O‘zgartirish'
-                      : handState.gesture === 'FIST'
-                        ? '✊ Qulflangan'
-                        : '🖐️ Aylantirish'
+                    ? '🤏🤏 2 Qo‘l: Zoom & Aylantirish'
+                    : '🙌 Chimchilab torting (Zoom)'
+                  : handState.gesture === 'PINCH'
+                    ? '🤏 Ushlab aylantirish'
+                    : handState.gesture === 'POINT'
+                      ? '☝️ Qismni tanlash'
+                      : '🖐️ Erkin (chimchilab ushlang)'
                 : controlMode === 'dual'
                   ? '2 qo‘lni ko‘rsating'
                   : 'Qo‘lni ko‘rsating'}
@@ -867,16 +865,14 @@ export function App() {
             <h3 className="mb-4 text-lg font-bold text-cyan-300">VisoLab Boshqaruv Qo‘llanmasi</h3>
             <div className="space-y-3 text-xs leading-relaxed text-slate-300">
               <div className="rounded-xl bg-slate-950 p-3">
-                <p className="font-bold text-white mb-1">☝️ 1 Qo‘l Rejimi:</p>
-                <p>• 🖐️ Ochiq kaft: 3D jismni aylantirish</p>
-                <p>• ☝️ Ko‘rsatkich barmoq: Qismni nishonga olib ma’lumot chiqarish</p>
-                <p>• 🤏 Chimchilash + surish: Qismlarga ajratish / Parametr o‘zgartirish</p>
-                <p>• ✊ Musht: Harakatni qulflash</p>
+                <p className="font-bold text-white mb-1">☝️ 1 Qo‘l Rejimi (Vision Pro uslubi):</p>
+                <p>• 🤏 Chimchilab ushlab surish: 3D jismni silliq aylantirish</p>
+                <p>• 🖐️ Barmoqni ochish: Qo‘yib yuborish (jism joyida qoladi)</p>
+                <p>• ☝️ Faqat ko‘rsatkich barmoq: Qismni nishonga olib izoh chiqarish</p>
               </div>
               <div className="rounded-xl bg-slate-950 p-3">
-                <p className="font-bold text-white mb-1">🙌 2 Qo‘l Rejimi (Iron Man):</p>
-                <p>• 🙌 Ikki kaftni ochib-yopish: Zoom (Yaqinlashtirish / Uzoqlashtirish)</p>
-                <p>• 🤏🤏 Ikkala qo‘l bilan chimchilab tortish: Qismlarga ajratish</p>
+                <p className="font-bold text-white mb-1">🙌 2 Qo‘l Rejimi:</p>
+                <p>• 🤏🤏 Ikkala qo‘l bilan chimchilab uzoqlashtirish/yaqinlashtirish: Zoom + Aylantirish</p>
               </div>
             </div>
           </div>

@@ -159,8 +159,8 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
     let prevHandX = 0.5;
     let prevHandY = 0.5;
     let prevTwoDist = 0.35;
-    let wasHandActive = false;
-    let wasTwoHandActive = false;
+    let wasPinching = false;
+    let wasTwoPinching = false;
     const colorObj = new THREE.Color();
 
     const animate = () => {
@@ -202,41 +202,51 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
 
       const h = handRef.current;
       if (h.detected) {
-        if (!wasHandActive) {
+        if (h.handCount === 2 && h.twoHandBothPinched) {
+          if (!wasTwoPinching) {
+            prevHandX = h.x;
+            prevHandY = h.y;
+            prevTwoDist = h.twoHandDistance;
+            wasTwoPinching = true;
+          }
+          const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
+          const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
+          const dDist =
+            Math.abs(h.twoHandDistance - prevTwoDist) > 0.0025
+              ? h.twoHandDistance - prevTwoDist
+              : 0;
           prevHandX = h.x;
           prevHandY = h.y;
-          wasHandActive = true;
-        }
-        const dx = h.x - prevHandX;
-        const dy = h.y - prevHandY;
-        prevHandX = h.x;
-        prevHandY = h.y;
-
-        if (h.handCount === 2) {
-          if (!wasTwoHandActive) {
-            prevTwoDist = h.twoHandDistance;
-            wasTwoHandActive = true;
-          }
-          const dDist = h.twoHandDistance - prevTwoDist;
           prevTwoDist = h.twoHandDistance;
 
-          root.rotation.y += dx * 3.5;
-          root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 2.5, -0.8, 1.2);
-          if (Math.abs(dDist) > 0.002) {
+          root.rotation.y += dx * 4.0;
+          root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 2.8, -0.8, 1.2);
+          if (dDist !== 0) {
             camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 9, 4, 15);
           }
+          wasPinching = false;
         } else {
-          wasTwoHandActive = false;
-          if (h.gesture === 'ROTATE') {
-            root.rotation.y += dx * 4.0;
-            root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.0, -0.8, 1.2);
-          } else if (h.gesture === 'PINCH' && Math.abs(dx) > 0.002) {
-            onAmpChangeRef.current(THREE.MathUtils.clamp(ampRef.current + dx * 3.0, 0.2, 2.5));
+          wasTwoPinching = false;
+          if (h.gesture === 'PINCH') {
+            if (!wasPinching) {
+              prevHandX = h.x;
+              prevHandY = h.y;
+              wasPinching = true;
+            }
+            const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
+            const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
+            prevHandX = h.x;
+            prevHandY = h.y;
+
+            root.rotation.y += dx * 4.5;
+            root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.2, -0.8, 1.2);
+          } else {
+            wasPinching = false;
           }
         }
       } else {
-        wasHandActive = false;
-        wasTwoHandActive = false;
+        wasPinching = false;
+        wasTwoPinching = false;
       }
 
       controls.update();

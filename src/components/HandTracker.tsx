@@ -24,34 +24,43 @@ function dist2D(a: { x: number; y: number }, b: { x: number; y: number }): numbe
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-function classifyGesture(landmarks: { x: number; y: number; z: number }[]): {
-  gesture: GestureType;
-  pinchDistance: number;
-} {
+/**
+ * Scale-invariant gesture classifier with pinch hysteresis.
+ * - PINCH (Grab): thumb + index tip distance relative to palm size
+ * - POINT: only index finger extended
+ * - NONE: open palm / idle (clutch released)
+ */
+function classifyGesture(
+  landmarks: { x: number; y: number; z: number }[],
+  wasPinching: boolean
+): { gesture: GestureType; pinchRatio: number } {
   const wrist = landmarks[0];
+  const middleMcp = landmarks[9];
   const thumbTip = landmarks[4];
   const indexTip = landmarks[8];
-  const pinchDistance = dist2D(thumbTip, indexTip);
+
+  const palmSize = Math.max(dist2D(wrist, middleMcp), 0.05);
+  const pinchRatio = dist2D(thumbTip, indexTip) / palmSize;
+
+  // Hysteresis prevents flickering at the pinch boundary
+  const pinchThreshold = wasPinching ? 0.56 : 0.42;
+  if (pinchRatio < pinchThreshold) {
+    return { gesture: 'PINCH', pinchRatio };
+  }
 
   const isExtended = (tipIdx: number, pipIdx: number) =>
-    dist2D(landmarks[tipIdx], wrist) > dist2D(landmarks[pipIdx], wrist) * 1.12;
+    dist2D(landmarks[tipIdx], wrist) > dist2D(landmarks[pipIdx], wrist) * 1.15;
 
   const indexUp = isExtended(8, 6);
   const middleUp = isExtended(12, 10);
   const ringUp = isExtended(16, 14);
   const pinkyUp = isExtended(20, 18);
-  const extendedCount = [indexUp, middleUp, ringUp, pinkyUp].filter(Boolean).length;
 
-  if (pinchDistance < 0.065) {
-    return { gesture: 'PINCH', pinchDistance };
-  }
-  if (extendedCount === 0) {
-    return { gesture: 'FIST', pinchDistance };
-  }
   if (indexUp && !middleUp && !ringUp && !pinkyUp) {
-    return { gesture: 'POINT', pinchDistance };
+    return { gesture: 'POINT', pinchRatio };
   }
-  return { gesture: 'ROTATE', pinchDistance };
+
+  return { gesture: 'NONE', pinchRatio };
 }
 
 function analyzeFrameQuality(
@@ -131,8 +140,25 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
     y: 0.5,
     px: 0.5,
     py: 0.5,
-    pinch: 0.15,
+    pinch: 0.5,
     twoDist: 0.35,
+  });
+
+  // Gesture debounce state
+  const debounceRef = useRef<{
+    g1: GestureType;
+    g1Pending: GestureType;
+    g1Count: number;
+    g2: GestureType;
+    g2Pending: GestureType;
+    g2Count: number;
+  }>({
+    g1: 'NONE',
+    g1Pending: 'NONE',
+    g1Count: 0,
+    g2: 'NONE',
+    g2Pending: 'NONE',
+    g2Count: 0,
   });
 
   const onHandUpdateRef = useRef(onHandUpdate);
@@ -151,7 +177,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
         gesture: 'NONE',
         x: 0.5,
         y: 0.5,
-        pinchDistance: 0.15,
+        pinchDistance: 0.5,
         pointerX: 0.5,
         pointerY: 0.5,
         twoHandDistance: 0.35,
@@ -180,9 +206,9 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           },
           runningMode: 'VIDEO',
           numHands: 2,
-          minHandDetectionConfidence: 0.55,
-          minHandPresenceConfidence: 0.55,
-          minTrackingConfidence: 0.55,
+          minHandDetectionConfidence: 0.6,
+          minHandPresenceConfidence: 0.6,
+          minTrackingConfidence: 0.6,
         });
 
         if (cancelled) {
@@ -210,6 +236,31 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
         let lastVideoTime = -1;
         let lastQualityCheck = 0;
 
+        const stabilize = (raw: GestureType, slot: 1 | 2): GestureType => {
+          const d = debounceRef.current;
+          const curKey = slot === 1 ? 'g1' : 'g2';
+          const pendKey = slot === 1 ? 'g1Pending' : 'g2Pending';
+          const cntKey = slot === 1 ? 'g1Count' : 'g2Count';
+
+          if (raw === d[curKey]) {
+            d[pendKey] = raw;
+            d[cntKey] = 0;
+            return d[curKey];
+          }
+          if (raw === d[pendKey]) {
+            d[cntKey] += 1;
+            const needed = raw === 'PINCH' ? 2 : 4; // Pinch responds fast, others require 4 frames
+            if (d[cntKey] >= needed) {
+              d[curKey] = raw;
+              d[cntKey] = 0;
+            }
+          } else {
+            d[pendKey] = raw;
+            d[cntKey] = 1;
+          }
+          return d[curKey];
+        };
+
         const drawHandSkeleton = (
           ctx: CanvasRenderingContext2D,
           lm: { x: number; y: number }[],
@@ -231,7 +282,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
             const p = lm[i];
             ctx.fillStyle = i === 8 || i === 4 ? '#ffffff' : strokeColor;
             ctx.beginPath();
-            ctx.arc((1 - p.x) * w, p.y * h, i === 8 ? 5 : 3, 0, Math.PI * 2);
+            ctx.arc((1 - p.x) * w, p.y * h, i === 8 || i === 4 ? 5 : 2.8, 0, Math.PI * 2);
             ctx.fill();
           }
         };
@@ -258,7 +309,6 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
               ctx.clearRect(0, 0, canvas.width, canvas.height);
 
               if (arBgRef.current) {
-                // Draw full-screen mirrored AR camera preserving aspect ratio (cover)
                 const vidRatio = vid.videoWidth / (vid.videoHeight || 1);
                 const canRatio = canvas.width / (canvas.height || 1);
                 let drawW = canvas.width;
@@ -289,35 +339,39 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
 
                 if (activeHands.length > 0) {
                   const lm1 = activeHands[0];
-                  const g1 = classifyGesture(lm1);
-                  const alpha = 0.28;
+                  const raw1 = classifyGesture(lm1, debounceRef.current.g1 === 'PINCH');
+                  const g1 = stabilize(raw1.gesture, 1);
+
+                  const alpha = 0.22;
                   const s = smoothRef.current;
 
                   if (isDualMode && activeHands.length === 2) {
                     const lm2 = activeHands[1];
-                    const g2 = classifyGesture(lm2);
+                    const raw2 = classifyGesture(lm2, debounceRef.current.g2 === 'PINCH');
+                    const g2 = stabilize(raw2.gesture, 2);
 
-                    const p1x = 1 - lm1[9].x;
-                    const p1y = lm1[9].y;
-                    const p2x = 1 - lm2[9].x;
-                    const p2y = lm2[9].y;
+                    // Use pinch center (midpoint of thumb & index) for precise control
+                    const p1x = 1 - (lm1[4].x + lm1[8].x) * 0.5;
+                    const p1y = (lm1[4].y + lm1[8].y) * 0.5;
+                    const p2x = 1 - (lm2[4].x + lm2[8].x) * 0.5;
+                    const p2y = (lm2[4].y + lm2[8].y) * 0.5;
 
-                    const midX = (p1x + p2x) / 2;
-                    const midY = (p1y + p2y) / 2;
+                    const midX = (p1x + p2x) * 0.5;
+                    const midY = (p1y + p2y) * 0.5;
                     const rawTwoDist = Math.hypot(p1x - p2x, p1y - p2y);
-                    const bothPinched = g1.gesture === 'PINCH' && g2.gesture === 'PINCH';
+                    const bothPinched = g1 === 'PINCH' && g2 === 'PINCH';
 
                     s.x += (midX - s.x) * alpha;
                     s.y += (midY - s.y) * alpha;
-                    s.twoDist += (rawTwoDist - s.twoDist) * 0.3;
+                    s.twoDist += (rawTwoDist - s.twoDist) * 0.24;
 
                     onHandUpdateRef.current({
                       detected: true,
                       handCount: 2,
-                      gesture: bothPinched ? 'PINCH' : 'ROTATE',
+                      gesture: bothPinched ? 'PINCH' : 'NONE',
                       x: s.x,
                       y: s.y,
-                      pinchDistance: Math.min(g1.pinchDistance, g2.pinchDistance),
+                      pinchDistance: Math.min(raw1.pinchRatio, raw2.pinchRatio),
                       pointerX: s.px,
                       pointerY: s.py,
                       twoHandDistance: s.twoDist,
@@ -328,42 +382,45 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                     drawHandSkeleton(
                       ctx,
                       lm1,
-                      bothPinched ? '#fbbf24' : '#22d3ee',
+                      bothPinched ? '#fbbf24' : 'rgba(148,163,184,0.6)',
                       canvas.width,
                       canvas.height
                     );
                     drawHandSkeleton(
                       ctx,
                       lm2,
-                      bothPinched ? '#fbbf24' : '#34d399',
+                      bothPinched ? '#fbbf24' : 'rgba(148,163,184,0.6)',
                       canvas.width,
                       canvas.height
                     );
 
-                    ctx.strokeStyle = bothPinched ? '#fbbf24' : '#38bdf8';
-                    ctx.lineWidth = 2.5;
-                    ctx.setLineDash([6, 6]);
-                    ctx.beginPath();
-                    ctx.moveTo(p1x * canvas.width, p1y * canvas.height);
-                    ctx.lineTo(p2x * canvas.width, p2y * canvas.height);
-                    ctx.stroke();
-                    ctx.setLineDash([]);
+                    if (bothPinched) {
+                      ctx.strokeStyle = '#fbbf24';
+                      ctx.lineWidth = 3;
+                      ctx.setLineDash([6, 6]);
+                      ctx.beginPath();
+                      ctx.moveTo(p1x * canvas.width, p1y * canvas.height);
+                      ctx.lineTo(p2x * canvas.width, p2y * canvas.height);
+                      ctx.stroke();
+                      ctx.setLineDash([]);
+                    }
                   } else {
-                    const rawX = 1 - lm1[9].x;
-                    const rawY = lm1[9].y;
+                    // Single hand: use pinch center for Grab, index tip for Point
+                    const rawX = 1 - (lm1[4].x + lm1[8].x) * 0.5;
+                    const rawY = (lm1[4].y + lm1[8].y) * 0.5;
                     const rawPX = 1 - lm1[8].x;
                     const rawPY = lm1[8].y;
 
                     s.x += (rawX - s.x) * alpha;
                     s.y += (rawY - s.y) * alpha;
-                    s.px += (rawPX - s.px) * alpha;
-                    s.py += (rawPY - s.py) * alpha;
-                    s.pinch += (g1.pinchDistance - s.pinch) * 0.3;
+                    s.px += (rawPX - s.px) * 0.28;
+                    s.py += (rawPY - s.py) * 0.28;
+                    s.pinch += (raw1.pinchRatio - s.pinch) * 0.25;
 
                     onHandUpdateRef.current({
                       detected: true,
                       handCount: 1,
-                      gesture: g1.gesture,
+                      gesture: g1,
                       x: s.x,
                       y: s.y,
                       pinchDistance: s.pinch,
@@ -375,16 +432,16 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                     });
 
                     const color =
-                      g1.gesture === 'PINCH'
-                        ? '#fbbf24'
-                        : g1.gesture === 'POINT'
+                      g1 === 'PINCH'
+                        ? '#22d3ee'
+                        : g1 === 'POINT'
                           ? '#34d399'
-                          : g1.gesture === 'FIST'
-                            ? '#fb7185'
-                            : '#22d3ee';
+                          : 'rgba(148,163,184,0.55)';
                     drawHandSkeleton(ctx, lm1, color, canvas.width, canvas.height);
                   }
                 } else {
+                  debounceRef.current.g1 = 'NONE';
+                  debounceRef.current.g2 = 'NONE';
                   onHandUpdateRef.current({
                     detected: false,
                     handCount: 0,
