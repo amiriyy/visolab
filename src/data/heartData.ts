@@ -1,8 +1,8 @@
 import type { PartInfo, QuizQuestion } from '../types/lab';
 
 export const HEART_PARTS: Record<string, PartInfo> = {
-  left_ventricle: {
-    id: 'left_ventricle',
+  'left-ventricle': {
+    id: 'left-ventricle',
     nameUz: 'Chap qorincha',
     nameLatin: 'Ventriculus sinister',
     category: 'chamber',
@@ -12,8 +12,8 @@ export const HEART_PARTS: Record<string, PartInfo> = {
       'Kislorodga boy arterial qonni katta bosim bilan aortaga haydab, butun tana a’zolariga yetkazib beradi.',
     fact: 'Chap qorincha devori o‘ng qorinchaga qaraganda taxminan 3 baravar qalinroq bo‘ladi.',
   },
-  right_ventricle: {
-    id: 'right_ventricle',
+  'right-ventricle': {
+    id: 'right-ventricle',
     nameUz: 'O‘ng qorincha',
     nameLatin: 'Ventriculus dexter',
     category: 'chamber',
@@ -23,8 +23,19 @@ export const HEART_PARTS: Record<string, PartInfo> = {
       'Karbonat angidridga boy qonni kichik qon aylanish doirasiga — o‘pkaga yuborib, gaz almashinuvini ta’minlaydi.',
     fact: 'Bu yerda bosim chap qorinchaga nisbatan 4–5 baravar pastroq bo‘ladi.',
   },
-  left_atrium: {
-    id: 'left_atrium',
+  'ventricular-wall': {
+    id: 'ventricular-wall',
+    nameUz: 'Miokard (Qorincha devori)',
+    nameLatin: 'Myocardium',
+    category: 'chamber',
+    colorHex: '#991b1b',
+    summary: 'Yurakning qisqarishini ta’minlovchi kuchli mushak qavati.',
+    functionDetails:
+      'Maxsus ko‘ndalang-targ‘il yurak mushak tolalaridan tashkil topgan bo‘lib, umr bo‘yi charchamasdan ritmik qisqaradi.',
+    fact: 'Inson yuragi bir kunda o‘rtacha 100 000 marta qisqarib, ~7 500 litr qon haydaydi.',
+  },
+  'left-atrium': {
+    id: 'left-atrium',
     nameUz: 'Chap bo‘lmacha',
     nameLatin: 'Atrium sinistrum',
     category: 'chamber',
@@ -34,30 +45,41 @@ export const HEART_PARTS: Record<string, PartInfo> = {
       'To‘rtta o‘pka venasi orqali kislorodli qonni qabul qilib, mitral klapan orqali chap qorinchaga o‘tkazadi.',
     fact: 'Har bir yurak urishida avval bo‘lmachalar, so‘ngra qorinchalar qisqaradi.',
   },
-  right_atrium: {
-    id: 'right_atrium',
+  'right-atrium': {
+    id: 'right-atrium',
     nameUz: 'O‘ng bo‘lmacha',
     nameLatin: 'Atrium dextrum',
     category: 'chamber',
-    colorHex: '#991b1b',
+    colorHex: '#b91c1c',
     summary: 'Butun tanadan qaytgan venoz qonni yig‘uvchi kamera.',
     functionDetails:
       'Yuqori va pastki kovak venalardan kelgan kislorodsiz qonni qabul qilib, o‘ng qorinchaga uzatadi.',
     fact: 'Yurakning tabiiy "batareyasi" — sinoatrial tugun aynan o‘ng bo‘lmachada joylashgan.',
   },
-  aorta: {
-    id: 'aorta',
+  'ascending-aorta': {
+    id: 'ascending-aorta',
+    nameUz: 'Ko‘tariluvchi aorta',
+    nameLatin: 'Aorta ascendens',
+    category: 'vessel',
+    colorHex: '#f43f5e',
+    summary: 'Chap qorinchadan bevosita chiqadigan aortaning boshlang‘ich qismi.',
+    functionDetails:
+      'Aorta klapanidan so‘ng boshlanib, toj arteriyalariga shox beradi va aorta ravog‘iga ulanadi.',
+    fact: 'Yurak qisqarganda eng yuqori qon bosimi aynan shu qismga tushadi.',
+  },
+  'aortic-arch': {
+    id: 'aortic-arch',
     nameUz: 'Aorta ravog‘i',
     nameLatin: 'Arcus aortae',
     category: 'vessel',
-    colorHex: '#f43f5e',
-    summary: 'Inson tanasidagi eng yirik va elastik arterial qon tomiri.',
+    colorHex: '#fb7185',
+    summary: 'Inson tanasidagi eng yirik arterial qon tomir ravog‘i.',
     functionDetails:
-      'Chap qorinchadan chiqib, bosh, qo‘llar va barcha ichki a’zolarga kislorodli qon tarqatuvchi uchta yirik shoxchaga bo‘linadi.',
+      'Bosh, bo‘yin va qo‘llarga kislorodli qon yetkazib beruvchi uchta yirik arteriya shoxchasini chiqaradi.',
     fact: 'Katta yoshli insonda aortaning diametri taxminan 2.5–3 santimetrga teng.',
   },
-  pulmonary_trunk: {
-    id: 'pulmonary_trunk',
+  'pulmonary-trunk': {
+    id: 'pulmonary-trunk',
     nameUz: 'O‘pka arteriyasi',
     nameLatin: 'Truncus pulmonalis',
     category: 'vessel',
@@ -67,27 +89,38 @@ export const HEART_PARTS: Record<string, PartInfo> = {
       'O‘ng qorinchadan chiqib, chap va o‘ng o‘pka arteriyalariga ajraladi va qonni kislorod bilan to‘yintirish uchun o‘pkaga yetkazadi.',
     fact: 'Arteriya deb atalsa-da, ichida kislorodsiz (venoz) qon oqadigan yagona yirik arteriya tizimidir.',
   },
-  vena_cava: {
-    id: 'vena_cava',
-    nameUz: 'Yuqori va pastki kovak venalar',
-    nameLatin: 'Vena cava superior et inferior',
+  'superior-vena-cava': {
+    id: 'superior-vena-cava',
+    nameUz: 'Yuqori kovak vena',
+    nameLatin: 'Vena cava superior',
     category: 'vessel',
     colorHex: '#2563eb',
-    summary: 'Tananing yuqori va pastki qismlaridan venoz qonni qaytaruvchi yirik tomirlar.',
+    summary: 'Bosh va qo‘llardan venoz qonni qaytaruvchi yirik tomir.',
     functionDetails:
-      'Bosh, qo‘llar, gavda va oyoqlardan yig‘ilgan qonni to‘g‘ridan-to‘g‘ri o‘ng bo‘lmachaga olib keladi.',
-    fact: 'Pastki kovak vena inson tanasidagi eng keng vena tomiri hisoblanadi.',
+      'Tananing yuqori qismidan yig‘ilgan kislorodsiz qonni to‘g‘ridan-to‘g‘ri o‘ng bo‘lmachaga olib keladi.',
+    fact: 'Kovak venalarda klapanlar bo‘lmaydi — qon gravitatsiya va ko‘krak bosimi yordamida oqadi.',
   },
-  coronary_arteries: {
-    id: 'coronary_arteries',
-    nameUz: 'Toj (koronar) arteriyalar',
-    nameLatin: 'Arteriae coronariae',
+  'left-coronary': {
+    id: 'left-coronary',
+    nameUz: 'Chap toj (koronar) arteriya',
+    nameLatin: 'Arteria coronaria sinistra',
     category: 'coronary',
     colorHex: '#fb7185',
-    summary: 'Yurak mushagining o‘zini oziqlantiruvchi qon tomirlar tarmog‘i.',
+    summary: 'Yurakning chap qismini oziqlantiruvchi asosiy toj tomir.',
     functionDetails:
-      'Yurak to‘xtovsiz ishlashi uchun uning mushak hujayralarini kislorod va ozuqa moddalari bilan uzluksiz ta’minlaydi.',
-    fact: 'Bu tomirlar tiqilib qolishi yurak xuruji (infarkt) ga olib kelishi mumkin.',
+      'Chap qorincha va chap bo‘lmacha mushaklarini kislorod va ozuqa moddalari bilan uzluksiz ta’minlaydi.',
+    fact: 'Bu tomirning tiqilib qolishi og‘ir miokard infarktiga olib kelishi mumkin.',
+  },
+  'right-coronary': {
+    id: 'right-coronary',
+    nameUz: 'O‘ng toj (koronar) arteriya',
+    nameLatin: 'Arteria coronaria destra',
+    category: 'coronary',
+    colorHex: '#f43f5e',
+    summary: 'Yurakning o‘ng qismini va ritm tugunini oziqlantiruvchi tomir.',
+    functionDetails:
+      'O‘ng bo‘lmacha, o‘ng qorincha hamda yurakning o‘tkazuvchi tizimini qon bilan ta’minlaydi.',
+    fact: 'Koronar arteriyalar yurak bo‘shashgan (diastola) paytida eng faol qon bilan to‘ladi.',
   },
 };
 

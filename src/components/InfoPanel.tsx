@@ -28,7 +28,9 @@ export const InfoPanel: React.FC<InfoPanelProps> = ({
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(null);
   const [score, setScore] = useState(0);
 
-  const selectedPart = selectedPartId ? HEART_PARTS[selectedPartId] : HEART_PARTS.left_ventricle;
+  const selectedPart = selectedPartId
+    ? (HEART_PARTS[selectedPartId] ?? HEART_PARTS['left-ventricle'])
+    : HEART_PARTS['left-ventricle'];
   const question = HEART_QUIZ[quizIndex];
 
   const handleAnswer = (idx: number) => {

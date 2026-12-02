@@ -22,7 +22,7 @@ export function App() {
   const [bpm, setBpm] = useState(72);
   const [explodeAmount, setExplodeAmount] = useState(0);
   const [showBloodFlow, setShowBloodFlow] = useState(true);
-  const [selectedPartId, setSelectedPartId] = useState<string | null>('left_ventricle');
+  const [selectedPartId, setSelectedPartId] = useState<string | null>('left-ventricle');
   const [resetSignal, setResetSignal] = useState(0);
 
   const handleHandUpdate = useCallback((state: HandState) => {
