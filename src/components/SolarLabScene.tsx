@@ -414,7 +414,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
           wasPinching = false;
         } else {
           wasTwoPinching = false;
-          if (h.gesture === 'PINCH') {
+          if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
             if (!wasPinching) {
               prevHandX = h.x;
               prevHandY = h.y;
@@ -425,8 +425,12 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
             prevHandX = h.x;
             prevHandY = h.y;
 
-            root.rotation.y += dx * 4.5;
-            root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.0, -0.6, 1.3);
+            if (h.gesture === 'ZOOM') {
+              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 11, 4, 16);
+            } else {
+              root.rotation.y += dx * 4.5;
+              root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.0, -0.6, 1.3);
+            }
           } else {
             wasPinching = false;
           }

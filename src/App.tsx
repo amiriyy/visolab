@@ -357,9 +357,11 @@ export function App() {
                     : '🙌 Chimchilab torting (Zoom)'
                   : handState.gesture === 'PINCH'
                     ? '🤏 Ushlab aylantirish'
-                    : handState.gesture === 'POINT'
-                      ? '☝️ Qismni tanlash'
-                      : '🖐️ Erkin (chimchilab ushlang)'
+                    : handState.gesture === 'ZOOM'
+                      ? '✌️ Yaqinlashtirish (Zoom)'
+                      : handState.gesture === 'POINT'
+                        ? '☝️ Qismni tanlash'
+                        : '🖐️ Erkin (chimchilab ushlang)'
                 : controlMode === 'dual'
                   ? '2 qo‘lni ko‘rsating'
                   : 'Qo‘lni ko‘rsating'}
@@ -956,6 +958,7 @@ export function App() {
               <div className="rounded-xl bg-slate-950 p-3">
                 <p className="font-bold text-white mb-1">☝️ 1 Qo‘l Rejimi (Vision Pro uslubi):</p>
                 <p>• 🤏 Chimchilab ushlab surish: 3D jismni silliq aylantirish</p>
+                <p>• ✌️ Ikki barmoqni tepaga/pastga surish: Yaqinlashtirish (Zoom)</p>
                 <p>• 🖐️ Barmoqni ochish: Qo‘yib yuborish (jism joyida qoladi)</p>
                 <p>• ☝️ Faqat ko‘rsatkich barmoq: Qismni nishonga olib izoh chiqarish</p>
               </div>

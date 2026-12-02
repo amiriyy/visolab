@@ -277,7 +277,7 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
           wasPinching = false;
         } else {
           wasTwoPinching = false;
-          if (h.gesture === 'PINCH') {
+          if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
             if (!wasPinching) {
               prevHandX = h.x;
               prevHandY = h.y;
@@ -288,8 +288,12 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
             prevHandX = h.x;
             prevHandY = h.y;
 
-            root.rotation.y += dx * 4.8;
-            root.rotation.x += dy * 3.6;
+            if (h.gesture === 'ZOOM') {
+              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 9, 3, 12);
+            } else {
+              root.rotation.y += dx * 4.8;
+              root.rotation.x += dy * 3.6;
+            }
           } else {
             wasPinching = false;
           }

@@ -1,4 +1,4 @@
-export type GestureType = 'NONE' | 'ROTATE' | 'PINCH' | 'POINT' | 'FIST';
+export type GestureType = 'NONE' | 'ROTATE' | 'PINCH' | 'POINT' | 'ZOOM' | 'FIST';
 
 export type HandControlMode = 'single' | 'dual';
 

@@ -51,10 +51,23 @@ function classifyGesture(
   const indexDist = dist2D(landmarks[8], wrist);
   const indexPipDist = dist2D(landmarks[6], wrist);
   const middleDist = dist2D(landmarks[12], wrist);
+  const middlePipDist = dist2D(landmarks[10], wrist);
   const ringDist = dist2D(landmarks[16], wrist);
   const pinkyDist = dist2D(landmarks[20], wrist);
 
-  // Tip-to-tip comparison works reliably even when hand is tilted toward camera
+  // Peace / V-sign (✌️): Index + Middle extended, Ring + Pinky curled -> 1-Hand Zoom!
+  if (
+    pinchRatio > 0.52 &&
+    indexDist > indexPipDist * 1.12 &&
+    middleDist > middlePipDist * 1.12 &&
+    indexDist > ringDist * 1.18 &&
+    middleDist > ringDist * 1.15 &&
+    indexDist > pinkyDist * 1.15
+  ) {
+    return { gesture: 'ZOOM', pinchRatio };
+  }
+
+  // Point (☝️): Only Index extended
   if (
     pinchRatio > 0.52 &&
     indexDist > indexPipDist * 1.12 &&
@@ -255,7 +268,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           }
           if (raw === d[pendKey]) {
             d[cntKey] += 1;
-            const needed = raw === 'PINCH' || raw === 'POINT' ? 2 : 4;
+            const needed = raw === 'PINCH' || raw === 'POINT' || raw === 'ZOOM' ? 2 : 4;
             if (d[cntKey] >= needed) {
               d[curKey] = raw;
               d[cntKey] = 0;
@@ -442,7 +455,9 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                         ? '#22d3ee'
                         : g1 === 'POINT'
                           ? '#34d399'
-                          : 'rgba(148,163,184,0.55)';
+                          : g1 === 'ZOOM'
+                            ? '#fbbf24'
+                            : 'rgba(148,163,184,0.55)';
                     drawHandSkeleton(ctx, lm1, color, canvas.width, canvas.height);
                   }
                 } else {

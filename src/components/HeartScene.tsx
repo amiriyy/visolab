@@ -447,7 +447,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
           if (pointerDotRef.current) pointerDotRef.current.style.opacity = '0';
         } else {
           wasTwoPinching = false;
-          if (h.gesture === 'PINCH') {
+          if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
             if (!wasPinching) {
               prevHandX = h.x;
               prevHandY = h.y;
@@ -458,12 +458,16 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
             prevHandX = h.x;
             prevHandY = h.y;
 
-            heartRoot.rotation.y += dx * 5.0;
-            heartRoot.rotation.x = THREE.MathUtils.clamp(
-              heartRoot.rotation.x + dy * 3.8,
-              -1.1,
-              1.1
-            );
+            if (h.gesture === 'ZOOM') {
+              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 8.0, 1.8, 7.5);
+            } else {
+              heartRoot.rotation.y += dx * 5.0;
+              heartRoot.rotation.x = THREE.MathUtils.clamp(
+                heartRoot.rotation.x + dy * 3.8,
+                -1.1,
+                1.1
+              );
+            }
           } else {
             wasPinching = false;
           }

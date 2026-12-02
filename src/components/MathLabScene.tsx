@@ -227,7 +227,7 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
           wasPinching = false;
         } else {
           wasTwoPinching = false;
-          if (h.gesture === 'PINCH') {
+          if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
             if (!wasPinching) {
               prevHandX = h.x;
               prevHandY = h.y;
@@ -238,8 +238,12 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
             prevHandX = h.x;
             prevHandY = h.y;
 
-            root.rotation.y += dx * 4.5;
-            root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.2, -0.8, 1.2);
+            if (h.gesture === 'ZOOM') {
+              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 10, 4, 15);
+            } else {
+              root.rotation.y += dx * 4.5;
+              root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.2, -0.8, 1.2);
+            }
           } else {
             wasPinching = false;
           }
