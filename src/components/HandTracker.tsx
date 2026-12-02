@@ -48,15 +48,12 @@ function classifyGesture(
     return { gesture: 'PINCH', pinchRatio };
   }
 
-  const isExtended = (tipIdx: number, pipIdx: number) =>
-    dist2D(landmarks[tipIdx], wrist) > dist2D(landmarks[pipIdx], wrist) * 1.15;
+  const indexUp = dist2D(landmarks[8], wrist) > dist2D(landmarks[6], wrist) * 1.32;
+  const middleCurled = dist2D(landmarks[12], wrist) < dist2D(landmarks[10], wrist) * 1.12;
+  const ringCurled = dist2D(landmarks[16], wrist) < dist2D(landmarks[14], wrist) * 1.12;
+  const pinkyCurled = dist2D(landmarks[20], wrist) < dist2D(landmarks[18], wrist) * 1.12;
 
-  const indexUp = isExtended(8, 6);
-  const middleUp = isExtended(12, 10);
-  const ringUp = isExtended(16, 14);
-  const pinkyUp = isExtended(20, 18);
-
-  if (indexUp && !middleUp && !ringUp && !pinkyUp) {
+  if (pinchRatio > 0.65 && indexUp && middleCurled && ringCurled && pinkyCurled) {
     return { gesture: 'POINT', pinchRatio };
   }
 
@@ -249,7 +246,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           }
           if (raw === d[pendKey]) {
             d[cntKey] += 1;
-            const needed = raw === 'PINCH' ? 2 : 4; // Pinch responds fast, others require 4 frames
+            const needed = raw === 'PINCH' ? 2 : raw === 'POINT' ? 6 : 4;
             if (d[cntKey] >= needed) {
               d[curKey] = raw;
               d[cntKey] = 0;
