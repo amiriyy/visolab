@@ -53,7 +53,21 @@ function classifyGesture(
   const middleDist = dist2D(landmarks[12], wrist);
   const middlePipDist = dist2D(landmarks[10], wrist);
   const ringDist = dist2D(landmarks[16], wrist);
+  const ringPipDist = dist2D(landmarks[14], wrist);
   const pinkyDist = dist2D(landmarks[20], wrist);
+
+  // 3 fingers (Index + Middle + Ring extended, Pinky curled) -> Explode / Split Heart!
+  if (
+    pinchRatio > 0.52 &&
+    indexDist > indexPipDist * 1.12 &&
+    middleDist > middlePipDist * 1.12 &&
+    ringDist > ringPipDist * 1.12 &&
+    indexDist > pinkyDist * 1.14 &&
+    middleDist > pinkyDist * 1.14 &&
+    ringDist > pinkyDist * 1.1
+  ) {
+    return { gesture: 'EXPLODE', pinchRatio };
+  }
 
   // Peace / V-sign (✌️): Index + Middle extended, Ring + Pinky curled -> 1-Hand Zoom!
   if (
@@ -271,7 +285,8 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           }
           if (raw === d[pendKey]) {
             d[cntKey] += 1;
-            const needed = raw === 'PINCH' || raw === 'POINT' || raw === 'ZOOM' ? 2 : 4;
+            const needed =
+              raw === 'PINCH' || raw === 'POINT' || raw === 'ZOOM' || raw === 'EXPLODE' ? 2 : 4;
             if (d[cntKey] >= needed) {
               d[curKey] = raw;
               d[cntKey] = 0;
@@ -439,7 +454,9 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                           ? '#34d399'
                           : g1 === 'ZOOM'
                             ? '#fbbf24'
-                            : 'rgba(148,163,184,0.55)';
+                            : g1 === 'EXPLODE'
+                              ? '#f43f5e'
+                              : 'rgba(148,163,184,0.55)';
                     drawHandSkeleton(ctx, lm1, color, canvas.width, canvas.height);
                   }
                 } else {
