@@ -1,32 +1,72 @@
-# React + TypeScript + Vite
+# 🧬 VisoLab — Havoda Qo‘l Bilan Boshqariladigan 3D Virtual Laboratoriya
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+> **AKHU Hackathon | League 2** — **EdTech** yo‘nalishi uchun yaratilgan loyiha.
 
-Currently, two official plugins are available:
+**VisoLab** — oddiy veb-kamera va sun’iy intellekt (Computer Vision) yordamida **VR ko‘zoynaksiz** ishlaydigan interaktiv 3D virtual laboratoriya platformasi. O‘quvchilar va talabalar havoda qo‘l harakatlari bilan fotorealistik 3D anatomik organlarni, matematik koordinata sirtlarini, atom tuzilishini va quyosh tizimini jonli boshqarib, nazariy bilimlarni amaliyotda ko‘rishlari mumkin.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## 🎯 Muammo va Yechim
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+- **Muammo:** Maktab va universitetlarda qimmat laboratoriya jihozlari, anatomik maketlar va VR ko‘zoynaklar ($3,000+) yetishmaydi. Talabalar murakkab mavzularni faqat tekis rasmlar orqali yodlashga majbur.
+- **Yechim:** VisoLab har qanday oddiy noutbuk va veb-kamera orqali **$0 xarajat** bilan brauzerda ishlaydigan AR/3D laboratoriya beradi.
 
-## Expanding the Oxlint configuration
+---
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
+## ✨ Asosiy Imkoniyatlar
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+### 1. 4 ta Interaktiv 3D Laboratoriya
+- ❤️ **Anatomiya (Fotorealistik 3D Yurak):**
+  - ZBrush PBR teksturali realistik yurak + 11 ta qismga ajraladigan (*Exploded View*) rejim.
+  - Ko‘rsatkich barmoq (`☝️`) yoki sichqoncha bilan istalgan qismni tanlaganda **kontekstual izoh** va **ovozli tushuntirish**.
+  - **Jonli EKG (ECG) monitor**, **40–160 BPM** yurak urishi tezligi va **arterial/venoz qon oqimi** simulyatsiyasi.
+  - **3D Amaliy Imtihon:** Tizim so‘ragan qismni bevosita 3D yurakdan topish testi.
+- 📈 **Matematika 3D (Koordinata Fazosi):**
+  - `XYZ` koordinata tizimida $z = f(x, y, t)$ funksiyalarning jonli 3D grafiklari.
+  - Tayyor shablonlar + **istalgan foydalanuvchi formulasini** kiritish (`sin(x)*cos(y)`, `x^2 - y^2` va h.k.).
+- ⚛️ **Fizika (3D Atom Modeli):**
+  - `H`, `He`, `C`, `O` atomlarining proton, neytron va orbital elektronlar harakati.
+- 🪐 **Astronomiya (Quyosh Tizimi):**
+  - Sayyoralar harakati va orbita tezligini boshqarish.
+
+### 2. Apple Vision Pro uslubidagi Qo‘l Boshqaruvi (1 & 2 Qo‘l Rejimlari)
+| Jest | Rejim | Vazifasi |
+| :--- | :--- | :--- |
+| 🤏 **Chimchilab ushlab surish** | 1 Qo‘l | 3D jismni silliq aylantirish (*Pinch-to-Grab Clutch*) |
+| 🖐️ **Barmoqni ochish** | 1 Qo‘l | Qo‘yib yuborish — jism joyida qoladi |
+| ☝️ **Ko‘rsatkich barmoq** | 1 Qo‘l | Qismni nishonga olib izoh va ovozli tushuntirish chiqarish |
+| 🤏 + 🤏 **Ikki qo‘l bilan tortish** | 2 Qo‘l | 3D Zoom + aylantirish |
+
+### 3. Qo‘shimcha Professional Funksiyalar
+- **Full-Screen AR Kamera + Anti-Camera Guard:** Qorong‘i yoki xira kamerani avtomatik aniqlab, sichqoncha rejimiga o‘tishni taklif qiladi.
+- **Ko‘p tilli interfeys:** `O‘zbek` / `English` / `Русский` + `Dark / Light` tema.
+- **PNG Snapshot:** 3D eksperiment natijasini rasmga olib saqlash.
+- **Landing Page + Akkaunt tizimi:** Loyiha haqida to‘liq kirish sahifasi va foydalanuvchi profili.
+
+---
+
+## 🛠️ Texnologiyalar (Tech Stack)
+
+- **Frontend:** React 19, TypeScript, Vite, Tailwind CSS v4, Lucide Icons
+- **3D Grafika:** Three.js (`GLTFLoader`, `OrbitControls`, PBR Materials, Raycasting)
+- **Computer Vision (AI):** `@mediapipe/tasks-vision` (21-nuqtali `HandLandmarker` — lokal WASM va model bilan internetsiz ham ishlaydi)
+- **Audio & Math:** Web Speech Synthesis API, Custom Safe Math Expression Evaluator
+
+---
+
+## 🚀 Ishga tushirish (Local Setup)
+
+```bash
+git clone https://github.com/amiriyy/visolab.git
+cd visolab
+npm install
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Brauzerda oching: `http://localhost:5173`
+
+---
+
+## 📄 Taqdimot (Pitch Presentation)
+
+Loyiha taqdimoti [`presentation/VisoLab_Pitch.html`](presentation/VisoLab_Pitch.html) faylida joylashgan (istalgan brauzerda ochib, strelkalar bilan varaqlash va `Ctrl+P` orqali PDF ga saqlash mumkin).
