@@ -339,7 +339,9 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     const clock = new THREE.Clock();
     let prevHandX = 0.5;
     let prevHandY = 0.5;
+    let prevTwoDist = 0.35;
     let wasHandActive = false;
+    let wasTwoHandActive = false;
     let lastPointSelectTime = 0;
     const ecgHistory: number[] = new Array(120).fill(0);
 
@@ -392,7 +394,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
       drawEcg(phase);
 
-      // 2. Hand Gesture Control
+      // 2. Hand Gesture Control (1-Hand & 2-Hand Modes)
       const h = handRef.current;
       if (h.detected) {
         if (!wasHandActive) {
@@ -405,42 +407,74 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         prevHandX = h.x;
         prevHandY = h.y;
 
-        if (h.gesture === 'ROTATE') {
-          heartRoot.rotation.y += dx * 4.5;
+        if (h.handCount === 2) {
+          if (!wasTwoHandActive) {
+            prevTwoDist = h.twoHandDistance;
+            wasTwoHandActive = true;
+          }
+          const dDist = h.twoHandDistance - prevTwoDist;
+          prevTwoDist = h.twoHandDistance;
+
+          // Rotate smoothly with midpoint
+          heartRoot.rotation.y += dx * 3.8;
           heartRoot.rotation.x = THREE.MathUtils.clamp(
-            heartRoot.rotation.x + dy * 3.5,
+            heartRoot.rotation.x + dy * 3.0,
             -1.1,
             1.1
           );
-        } else if (h.gesture === 'PINCH') {
-          const nextExplode = THREE.MathUtils.clamp(explodeRef.current + dx * 2.5, 0, 1);
-          if (Math.abs(dx) > 0.002) {
-            onExplodeChangeRef.current(nextExplode);
+
+          if (h.twoHandBothPinched) {
+            // Pull two pinched hands apart to explode into 11 parts
+            const nextExplode = THREE.MathUtils.clamp(explodeRef.current + dDist * 2.8, 0, 1);
+            if (Math.abs(dDist) > 0.002) {
+              onExplodeChangeRef.current(nextExplode);
+            }
+          } else if (Math.abs(dDist) > 0.002) {
+            // Spread two open hands to zoom in/out
+            const nextZ = THREE.MathUtils.clamp(camera.position.z - dDist * 7.5, 2.0, 7.5);
+            camera.position.z = nextZ;
           }
-        } else if (h.gesture === 'POINT') {
-          if (pointerDotRef.current) {
-            pointerDotRef.current.style.opacity = '1';
-            pointerDotRef.current.style.left = `${h.pointerX * 100}%`;
-            pointerDotRef.current.style.top = `${h.pointerY * 100}%`;
-          }
-          const now = performance.now();
-          if (now - lastPointSelectTime > 300) {
-            lastPointSelectTime = now;
-            mouseNdc.set(h.pointerX * 2 - 1, -(h.pointerY * 2 - 1));
-            raycaster.setFromCamera(mouseNdc, camera);
-            const hits = raycaster.intersectObjects(clickableMeshes, false);
-            if (hits.length > 0) {
-              const partId = hits[0].object.userData.partId as string;
-              if (partId) onSelectPartRef.current(partId);
+          if (pointerDotRef.current) pointerDotRef.current.style.opacity = '0';
+        } else {
+          wasTwoHandActive = false;
+          if (h.gesture === 'ROTATE') {
+            heartRoot.rotation.y += dx * 4.5;
+            heartRoot.rotation.x = THREE.MathUtils.clamp(
+              heartRoot.rotation.x + dy * 3.5,
+              -1.1,
+              1.1
+            );
+          } else if (h.gesture === 'PINCH') {
+            const nextExplode = THREE.MathUtils.clamp(explodeRef.current + dx * 2.5, 0, 1);
+            if (Math.abs(dx) > 0.002) {
+              onExplodeChangeRef.current(nextExplode);
+            }
+          } else if (h.gesture === 'POINT') {
+            if (pointerDotRef.current) {
+              pointerDotRef.current.style.opacity = '1';
+              pointerDotRef.current.style.left = `${h.pointerX * 100}%`;
+              pointerDotRef.current.style.top = `${h.pointerY * 100}%`;
+            }
+            const now = performance.now();
+            if (now - lastPointSelectTime > 300) {
+              lastPointSelectTime = now;
+              mouseNdc.set(h.pointerX * 2 - 1, -(h.pointerY * 2 - 1));
+              raycaster.setFromCamera(mouseNdc, camera);
+              const hits = raycaster.intersectObjects(clickableMeshes, false);
+              if (hits.length > 0) {
+                const partId = hits[0].object.userData.partId as string;
+                if (partId) onSelectPartRef.current(partId);
+              }
             }
           }
-        }
 
-        if (h.gesture !== 'POINT' && pointerDotRef.current) {
-          pointerDotRef.current.style.opacity = '0';
+          if (h.gesture !== 'POINT' && pointerDotRef.current) {
+            pointerDotRef.current.style.opacity = '0';
+          }
         }
       } else {
         wasHandActive = false;
+        wasTwoHandActive = false;
         if (pointerDotRef.current) {
           pointerDotRef.current.style.opacity = '0';
         }

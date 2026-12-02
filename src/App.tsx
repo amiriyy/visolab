@@ -3,21 +3,25 @@ import { useCallback, useState } from 'react';
 import { HandTracker } from './components/HandTracker';
 import { HeartScene } from './components/HeartScene';
 import { InfoPanel } from './components/InfoPanel';
-import type { HandState } from './types/lab';
+import type { HandControlMode, HandState } from './types/lab';
 
 const INITIAL_HAND: HandState = {
   detected: false,
+  handCount: 0,
   gesture: 'NONE',
   x: 0.5,
   y: 0.5,
   pinchDistance: 0.15,
   pointerX: 0.5,
   pointerY: 0.5,
+  twoHandDistance: 0.35,
+  twoHandBothPinched: false,
   confidence: 0,
 };
 
 export function App() {
   const [cameraEnabled, setCameraEnabled] = useState(true);
+  const [controlMode, setControlMode] = useState<HandControlMode>('single');
   const [handState, setHandState] = useState<HandState>(INITIAL_HAND);
   const [bpm, setBpm] = useState(72);
   const [explodeAmount, setExplodeAmount] = useState(0);
@@ -110,17 +114,29 @@ export function App() {
           <HandTracker
             enabled={cameraEnabled}
             onToggle={() => setCameraEnabled((v) => !v)}
+            controlMode={controlMode}
+            onControlModeChange={setControlMode}
             onHandUpdate={handleHandUpdate}
           />
 
-          <div className="pointer-events-auto hidden sm:flex items-center gap-3 rounded-xl border border-slate-800/80 bg-slate-900/80 px-3 py-2 text-[11px] text-slate-300 backdrop-blur-xl">
-            <span>🖐️ Aylantirish</span>
-            <span className="text-slate-600">•</span>
-            <span>🤏 Ajratish</span>
-            <span className="text-slate-600">•</span>
-            <span>☝️ Tanlash</span>
-            <span className="text-slate-600">•</span>
-            <span>✊ Qulflash</span>
+          <div className="pointer-events-auto hidden sm:flex items-center gap-2.5 rounded-xl border border-slate-800/80 bg-slate-900/80 px-3 py-2 text-[11px] text-slate-300 backdrop-blur-xl">
+            {controlMode === 'single' ? (
+              <>
+                <span>🖐️ Aylantirish</span>
+                <span className="text-slate-600">•</span>
+                <span>🤏 Ajratish</span>
+                <span className="text-slate-600">•</span>
+                <span>☝️ Tanlash</span>
+                <span className="text-slate-600">•</span>
+                <span>✊ Qulflash</span>
+              </>
+            ) : (
+              <>
+                <span>🙌 Ochish/Yopish: Zoom</span>
+                <span className="text-slate-600">•</span>
+                <span>🤏🤏 Tortish: Qismlarga ajratish</span>
+              </>
+            )}
           </div>
         </div>
 
