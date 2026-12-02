@@ -71,9 +71,12 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const handRef = useRef(handState);
-  handRef.current = handState;
   const speedRef = useRef(orbitSpeed);
-  speedRef.current = orbitSpeed;
+
+  useEffect(() => {
+    handRef.current = handState;
+    speedRef.current = orbitSpeed;
+  }, [handState, orbitSpeed]);
 
   const rootRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);

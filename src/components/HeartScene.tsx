@@ -59,29 +59,44 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   const calloutRef = useRef<HTMLDivElement | null>(null);
 
   const [modelLoading, setModelLoading] = useState(true);
+  const [loadPercent, setLoadPercent] = useState(0);
   const [modelError, setModelError] = useState<string | null>(null);
   const [hoverInfo, setHoverInfo] = useState<{ id: string; x: number; y: number } | null>(null);
 
   const handRef = useRef(handState);
-  handRef.current = handState;
   const bpmRef = useRef(bpm);
-  bpmRef.current = bpm;
   const clinicalRef = useRef(clinicalMode);
-  clinicalRef.current = clinicalMode;
   const xrayRef = useRef(xrayMode);
-  xrayRef.current = xrayMode;
   const soundRef = useRef(heartSoundEnabled);
-  soundRef.current = heartSoundEnabled;
   const explodeRef = useRef(explodeAmount);
-  explodeRef.current = explodeAmount;
   const bloodFlowRef = useRef(showBloodFlow);
-  bloodFlowRef.current = showBloodFlow;
   const selectedPartRef = useRef(selectedPartId);
-  selectedPartRef.current = selectedPartId;
   const onSelectPartRef = useRef(onSelectPart);
-  onSelectPartRef.current = onSelectPart;
   const onExplodeChangeRef = useRef(onExplodeChange);
-  onExplodeChangeRef.current = onExplodeChange;
+
+  useEffect(() => {
+    handRef.current = handState;
+    bpmRef.current = bpm;
+    clinicalRef.current = clinicalMode;
+    xrayRef.current = xrayMode;
+    soundRef.current = heartSoundEnabled;
+    explodeRef.current = explodeAmount;
+    bloodFlowRef.current = showBloodFlow;
+    selectedPartRef.current = selectedPartId;
+    onSelectPartRef.current = onSelectPart;
+    onExplodeChangeRef.current = onExplodeChange;
+  }, [
+    handState,
+    bpm,
+    clinicalMode,
+    xrayMode,
+    heartSoundEnabled,
+    explodeAmount,
+    showBloodFlow,
+    selectedPartId,
+    onSelectPart,
+    onExplodeChange,
+  ]);
 
   const heartRootRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -206,7 +221,11 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         realHeartGroup.add(wrapper);
         setModelLoading(false);
       },
-      undefined,
+      (xhr) => {
+        if (xhr.total > 0) {
+          setLoadPercent(Math.min(100, Math.round((xhr.loaded / xhr.total) * 100)));
+        }
+      },
       (err) => {
         console.error('Failed to load heart_real.glb:', err);
         setModelError('Realistik 3D yurak modelini yuklab bo‘lmadi');
@@ -637,7 +656,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       return;
     }
     speakText(`${partName}. ${partSummary}`, language);
-  }, [selectedPartId, voiceEnabled, language]);
+  }, [selectedPart, partName, partSummary, voiceEnabled, language]);
   const partFunction = selectedPart
     ? language === 'en'
       ? selectedPart.functionEn
@@ -750,7 +769,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-950/70 backdrop-blur-sm">
           <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
           <span className="text-sm font-medium text-cyan-200">
-            Fotorealistik 3D Yurak yuklanmoqda...
+            Fotorealistik 3D Yurak yuklanmoqda... {loadPercent > 0 ? `${loadPercent}%` : ''}
           </span>
         </div>
       )}

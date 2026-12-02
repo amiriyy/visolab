@@ -47,18 +47,21 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   const handRef = useRef(handState);
-  handRef.current = handState;
   const presetRef = useRef(preset);
-  presetRef.current = preset;
   const customFnRef = useRef<CompiledMathFn | null>(null);
   const ampRef = useRef(amplitude);
-  ampRef.current = amplitude;
   const wireRef = useRef(wireframe);
-  wireRef.current = wireframe;
   const animWaveRef = useRef(animateWave);
-  animWaveRef.current = animateWave;
   const onAmpChangeRef = useRef(onAmplitudeChange);
-  onAmpChangeRef.current = onAmplitudeChange;
+
+  useEffect(() => {
+    handRef.current = handState;
+    presetRef.current = preset;
+    ampRef.current = amplitude;
+    wireRef.current = wireframe;
+    animWaveRef.current = animateWave;
+    onAmpChangeRef.current = onAmplitudeChange;
+  }, [handState, preset, amplitude, wireframe, animateWave, onAmplitudeChange]);
 
   useEffect(() => {
     const { fn } = compileMathFormula(customFormula);

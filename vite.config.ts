@@ -6,4 +6,16 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
+  build: {
+    rolldownOptions: {
+      output: {
+        codeSplitting: {
+          groups: [
+            { name: 'three', test: /node_modules\/three/ },
+            { name: 'mediapipe', test: /node_modules\/@mediapipe/ },
+          ],
+        },
+      },
+    },
+  },
 })

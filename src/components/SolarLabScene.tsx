@@ -194,11 +194,14 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetData | null>(null);
 
   const handRef = useRef(handState);
-  handRef.current = handState;
   const timeRef = useRef(timeScale);
-  timeRef.current = timeScale;
   const onTimeChangeRef = useRef(onTimeScaleChange);
-  onTimeChangeRef.current = onTimeScaleChange;
+
+  useEffect(() => {
+    handRef.current = handState;
+    timeRef.current = timeScale;
+    onTimeChangeRef.current = onTimeScaleChange;
+  }, [handState, timeScale, onTimeScaleChange]);
 
   const rootRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);

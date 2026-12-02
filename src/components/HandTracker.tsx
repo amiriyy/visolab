@@ -149,9 +149,18 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
   const probeCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const arBgRef = useRef(arBackground);
-  arBgRef.current = arBackground;
   const controlModeRef = useRef(controlMode);
-  controlModeRef.current = controlMode;
+  const onHandUpdateRef = useRef(onHandUpdate);
+  const onStatusChangeRef = useRef(onStatusChange);
+  const onQualityChangeRef = useRef(onQualityChange);
+
+  useEffect(() => {
+    arBgRef.current = arBackground;
+    controlModeRef.current = controlMode;
+    onHandUpdateRef.current = onHandUpdate;
+    onStatusChangeRef.current = onStatusChange;
+    onQualityChangeRef.current = onQualityChange;
+  }, [arBackground, controlMode, onHandUpdate, onStatusChange, onQualityChange]);
 
   const smoothRef = useRef({
     x: 0.5,
@@ -178,13 +187,6 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
     g2Pending: 'NONE',
     g2Count: 0,
   });
-
-  const onHandUpdateRef = useRef(onHandUpdate);
-  onHandUpdateRef.current = onHandUpdate;
-  const onStatusChangeRef = useRef(onStatusChange);
-  onStatusChangeRef.current = onStatusChange;
-  const onQualityChangeRef = useRef(onQualityChange);
-  onQualityChangeRef.current = onQualityChange;
 
   useEffect(() => {
     if (!enabled) {
