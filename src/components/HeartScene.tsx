@@ -31,17 +31,6 @@ interface MeshRecord {
   baseScale: THREE.Vector3;
 }
 
-const HOTSPOTS: { id: string; pos: [number, number, number] }[] = [
-  { id: 'aortic-arch', pos: [0.05, 1.05, 0.05] },
-  { id: 'pulmonary-trunk', pos: [-0.15, 0.55, 0.45] },
-  { id: 'superior-vena-cava', pos: [-0.55, 0.95, -0.05] },
-  { id: 'left-ventricle', pos: [0.42, -0.35, 0.48] },
-  { id: 'right-ventricle', pos: [-0.35, -0.25, 0.55] },
-  { id: 'left-atrium', pos: [0.65, 0.35, -0.1] },
-  { id: 'right-atrium', pos: [-0.62, 0.35, 0.15] },
-  { id: 'left-coronary', pos: [0.12, 0.05, 0.68] },
-];
-
 export const HeartScene: React.FC<HeartSceneProps> = ({
   handState,
   bpm,
@@ -61,7 +50,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   const pointerDotRef = useRef<HTMLDivElement | null>(null);
   const ecgCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const calloutRef = useRef<HTMLDivElement | null>(null);
-  const anchorDotRef = useRef<HTMLDivElement | null>(null);
 
   const [modelLoading, setModelLoading] = useState(true);
   const [modelError, setModelError] = useState<string | null>(null);
@@ -155,31 +143,17 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     scene.add(heartRoot);
     heartRootRef.current = heartRoot;
 
+    // Group 1: Photorealistic ZBrush Textured Heart (heart_real.glb)
     const realHeartGroup = new THREE.Group();
     heartRoot.add(realHeartGroup);
 
+    // Group 2: 11-Part Dissection Heart (heart.glb) — invisible collider when intact, visible when exploded
     const dissectHeartGroup = new THREE.Group();
-    dissectHeartGroup.visible = false;
+    dissectHeartGroup.visible = true;
     heartRoot.add(dissectHeartGroup);
 
     const meshRecords: MeshRecord[] = [];
     const clickableMeshes: THREE.Mesh[] = [];
-    const hotspotMeshes: { id: string; mesh: THREE.Mesh }[] = [];
-
-    const hotspotGeo = new THREE.SphereGeometry(0.055, 16, 16);
-    for (const hs of HOTSPOTS) {
-      const mat = new THREE.MeshBasicMaterial({
-        color: 0x22d3ee,
-        transparent: true,
-        opacity: 0.85,
-      });
-      const pin = new THREE.Mesh(hotspotGeo, mat);
-      pin.position.set(...hs.pos);
-      pin.userData.partId = hs.id;
-      realHeartGroup.add(pin);
-      clickableMeshes.push(pin);
-      hotspotMeshes.push({ id: hs.id, mesh: pin });
-    }
 
     const loader = new GLTFLoader();
 
@@ -502,36 +476,45 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       const exp = explodeRef.current;
       const isDissected = exp > 0.03;
       realHeartGroup.visible = !isDissected;
-      dissectHeartGroup.visible = isDissected;
 
       const selId = selectedPartRef.current;
 
       if (!isDissected) {
         realHeartGroup.scale.setScalar(pulse);
-        for (const hs of hotspotMeshes) {
-          const mat = hs.mesh.material as THREE.MeshBasicMaterial;
-          const active = selId === hs.id;
-          mat.color.setHex(active ? 0xfbbf24 : 0x22d3ee);
-          const s = active ? 1.5 + Math.sin(elapsed * 6) * 0.2 : 1.0;
-          hs.mesh.scale.setScalar(s);
-        }
-      } else {
-        for (const rec of meshRecords) {
+      }
+
+      for (const rec of meshRecords) {
+        if (isDissected) {
           rec.mesh.position.lerpVectors(
             rec.basePos,
             rec.basePos.clone().add(rec.explodeVec),
             exp
           );
-          const isChamber =
-            rec.id.includes('ventricle') || rec.id.includes('atrium') || rec.id.includes('wall');
-          const pFactor = isChamber ? pulse : 1 + (pulse - 1) * 0.35;
-          rec.mesh.scale.copy(rec.baseScale).multiplyScalar(pFactor);
+        } else {
+          rec.mesh.position.copy(rec.basePos);
+        }
 
-          const isSelected = selId === rec.id;
-          const mats = Array.isArray(rec.mesh.material) ? rec.mesh.material : [rec.mesh.material];
-          for (const m of mats) {
-            if (m && 'emissive' in m) {
-              const stdMat = m as THREE.MeshStandardMaterial;
+        const isChamber =
+          rec.id.includes('ventricle') || rec.id.includes('atrium') || rec.id.includes('wall');
+        const pFactor = isChamber ? pulse : 1 + (pulse - 1) * 0.35;
+        rec.mesh.scale.copy(rec.baseScale).multiplyScalar(pFactor);
+
+        const isSelected = selId === rec.id;
+        const mats = Array.isArray(rec.mesh.material) ? rec.mesh.material : [rec.mesh.material];
+        for (const m of mats) {
+          if (m && 'opacity' in m) {
+            const stdMat = m as THREE.MeshStandardMaterial;
+            if (!isDissected) {
+              // Invisible raycast collider over photorealistic heart (zero dots!)
+              stdMat.transparent = true;
+              stdMat.opacity = 0;
+              stdMat.depthWrite = false;
+              stdMat.colorWrite = false;
+            } else {
+              stdMat.transparent = false;
+              stdMat.opacity = 1;
+              stdMat.depthWrite = true;
+              stdMat.colorWrite = true;
               if (isSelected) {
                 stdMat.emissive.setHex(0x06b6d4);
                 stdMat.emissiveIntensity = 0.35 + Math.sin(elapsed * 5) * 0.12;
@@ -556,34 +539,22 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
       controls.update();
 
-      // Update floating 3D-projected callout position near selected part
-      if (selId && calloutRef.current && anchorDotRef.current) {
-        let targetObj: THREE.Object3D | null = null;
-        if (!isDissected) {
-          targetObj = hotspotMeshes.find((m) => m.id === selId)?.mesh ?? null;
-        } else {
-          targetObj = meshRecords.find((m) => m.id === selId)?.mesh ?? null;
-        }
-
+      // Update floating 3D-projected callout position near selected part (no dots!)
+      if (selId && calloutRef.current) {
+        const targetObj = meshRecords.find((m) => m.id === selId)?.mesh ?? null;
         if (targetObj) {
           targetObj.getWorldPosition(projVec);
           projVec.project(camera);
           const sx = (projVec.x * 0.5 + 0.5) * container.clientWidth;
           const sy = (-projVec.y * 0.5 + 0.5) * container.clientHeight;
 
-          anchorDotRef.current.style.left = `${sx}px`;
-          anchorDotRef.current.style.top = `${sy}px`;
-          anchorDotRef.current.style.opacity = '1';
-
-          // Offset card cleanly so it never clips off-screen
           const cardX = Math.min(Math.max(sx + 36, 16), container.clientWidth - 320);
           const cardY = Math.min(Math.max(sy - 80, 16), container.clientHeight - 230);
           calloutRef.current.style.transform = `translate3d(${cardX}px, ${cardY}px, 0)`;
           calloutRef.current.style.opacity = '1';
         }
-      } else if (calloutRef.current && anchorDotRef.current) {
+      } else if (calloutRef.current) {
         calloutRef.current.style.opacity = '0';
-        anchorDotRef.current.style.opacity = '0';
       }
 
       renderer.render(scene, camera);
@@ -676,12 +647,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
               : HEART_PARTS[hoverInfo.id].nameUz}
         </div>
       )}
-
-      {/* Anchor Dot on 3D Part */}
-      <div
-        ref={anchorDotRef}
-        className="pointer-events-none absolute z-20 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-amber-300 bg-amber-400 opacity-0 shadow-[0_0_16px_#fbbf24] transition-opacity duration-200"
-      />
 
       {/* Contextual Floating Callout Card (appears ONLY when a part is selected!) */}
       {selectedPart && (

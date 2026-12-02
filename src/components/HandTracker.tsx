@@ -48,12 +48,20 @@ function classifyGesture(
     return { gesture: 'PINCH', pinchRatio };
   }
 
-  const indexUp = dist2D(landmarks[8], wrist) > dist2D(landmarks[6], wrist) * 1.32;
-  const middleCurled = dist2D(landmarks[12], wrist) < dist2D(landmarks[10], wrist) * 1.12;
-  const ringCurled = dist2D(landmarks[16], wrist) < dist2D(landmarks[14], wrist) * 1.12;
-  const pinkyCurled = dist2D(landmarks[20], wrist) < dist2D(landmarks[18], wrist) * 1.12;
+  const indexDist = dist2D(landmarks[8], wrist);
+  const indexPipDist = dist2D(landmarks[6], wrist);
+  const middleDist = dist2D(landmarks[12], wrist);
+  const ringDist = dist2D(landmarks[16], wrist);
+  const pinkyDist = dist2D(landmarks[20], wrist);
 
-  if (pinchRatio > 0.65 && indexUp && middleCurled && ringCurled && pinkyCurled) {
+  // Tip-to-tip comparison works reliably even when hand is tilted toward camera
+  if (
+    pinchRatio > 0.52 &&
+    indexDist > indexPipDist * 1.12 &&
+    indexDist > middleDist * 1.16 &&
+    indexDist > ringDist * 1.16 &&
+    indexDist > pinkyDist * 1.12
+  ) {
     return { gesture: 'POINT', pinchRatio };
   }
 
@@ -246,7 +254,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           }
           if (raw === d[pendKey]) {
             d[cntKey] += 1;
-            const needed = raw === 'PINCH' ? 2 : raw === 'POINT' ? 6 : 4;
+            const needed = raw === 'PINCH' || raw === 'POINT' ? 2 : 4;
             if (d[cntKey] >= needed) {
               d[curKey] = raw;
               d[cntKey] = 0;
