@@ -2,12 +2,14 @@ import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { HandState } from '../types/lab';
+import { compileMathFormula, type CompiledMathFn } from '../utils/mathEval';
 
-export type MathPresetId = 'wave' | 'ripple' | 'saddle' | 'paraboloid';
+export type MathPresetId = 'wave' | 'ripple' | 'saddle' | 'paraboloid' | 'custom';
 
 interface MathLabSceneProps {
   handState: HandState;
   preset: MathPresetId;
+  customFormula: string;
   amplitude: number;
   onAmplitudeChange: (val: number) => void;
   wireframe: boolean;
@@ -15,7 +17,7 @@ interface MathLabSceneProps {
   resetSignal: number;
 }
 
-function evalMathSurface(preset: MathPresetId, x: number, y: number, t: number): number {
+function evalPreset(preset: MathPresetId, x: number, y: number, t: number): number {
   switch (preset) {
     case 'wave':
       return Math.sin(x * 1.1 + t) * Math.cos(y * 1.1 + t * 0.7);
@@ -27,12 +29,15 @@ function evalMathSurface(preset: MathPresetId, x: number, y: number, t: number):
       return (x * x - y * y) * 0.08 * (1 + 0.15 * Math.sin(t));
     case 'paraboloid':
       return (x * x + y * y) * 0.06 - 1.0;
+    default:
+      return 0;
   }
 }
 
 export const MathLabScene: React.FC<MathLabSceneProps> = ({
   handState,
   preset,
+  customFormula,
   amplitude,
   onAmplitudeChange,
   wireframe,
@@ -45,6 +50,7 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
   handRef.current = handState;
   const presetRef = useRef(preset);
   presetRef.current = preset;
+  const customFnRef = useRef<CompiledMathFn | null>(null);
   const ampRef = useRef(amplitude);
   ampRef.current = amplitude;
   const wireRef = useRef(wireframe);
@@ -53,6 +59,11 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
   animWaveRef.current = animateWave;
   const onAmpChangeRef = useRef(onAmplitudeChange);
   onAmpChangeRef.current = onAmplitudeChange;
+
+  useEffect(() => {
+    const { fn } = compileMathFormula(customFormula);
+    customFnRef.current = fn;
+  }, [customFormula]);
 
   const rootRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -82,7 +93,11 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
     camera.position.set(0, 3.2, 8.5);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+    });
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     container.appendChild(renderer.domElement);
@@ -104,7 +119,6 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
     scene.add(root);
     rootRef.current = root;
 
-    // 3D Coordinate Grid & XYZ Axes
     const grid = new THREE.GridHelper(8, 16, 0x22d3ee, 0x1e293b);
     grid.position.y = -1.6;
     root.add(grid);
@@ -112,7 +126,6 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
     const axes = new THREE.AxesHelper(4.4);
     root.add(axes);
 
-    // Parametric Surface Geometry
     const segs = 64;
     const size = 7.2;
     const geo = new THREE.PlaneGeometry(size, size, segs, segs);
@@ -154,17 +167,29 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
       animId = requestAnimationFrame(animate);
       const t = animWaveRef.current ? clock.getElapsedTime() * 1.4 : 0;
 
-      // Update surface vertices & height colors
       mat.wireframe = wireRef.current;
       const posAttr = geo.attributes.position;
       const colAttr = geo.attributes.color;
       const amp = ampRef.current;
       const curPreset = presetRef.current;
+      const customFn = customFnRef.current;
 
       for (let i = 0; i < posAttr.count; i++) {
         const x = posAttr.getX(i);
         const z = posAttr.getZ(i);
-        const y = evalMathSurface(curPreset, x, z, t) * amp;
+        let rawY = 0;
+        if (curPreset === 'custom' && customFn) {
+          try {
+            const v = customFn(x, z, t);
+            rawY = Number.isFinite(v) ? THREE.MathUtils.clamp(v, -3.5, 3.5) : 0;
+          } catch {
+            rawY = 0;
+          }
+        } else {
+          rawY = evalPreset(curPreset, x, z, t);
+        }
+
+        const y = rawY * amp;
         posAttr.setY(i, y);
 
         const normH = THREE.MathUtils.clamp((y + 1.5) / 3.0, 0, 1);
@@ -175,7 +200,6 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
       colAttr.needsUpdate = true;
       geo.computeVertexNormals();
 
-      // Hand Gestures
       const h = handRef.current;
       if (h.detected) {
         if (!wasHandActive) {

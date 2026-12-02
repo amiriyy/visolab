@@ -1,10 +1,11 @@
-import { Loader2, X } from 'lucide-react';
+import { Loader2, Volume2, VolumeX, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HEART_PARTS } from '../data/heartData';
 import type { AppLanguage, HandState, ThemeMode } from '../types/lab';
+import { speakText, stopSpeech } from '../utils/speech';
 
 interface HeartSceneProps {
   handState: HandState;
@@ -13,6 +14,8 @@ interface HeartSceneProps {
   onExplodeChange: (val: number) => void;
   showBloodFlow: boolean;
   showEcg: boolean;
+  voiceEnabled: boolean;
+  onToggleVoice: () => void;
   selectedPartId: string | null;
   onSelectPart: (partId: string | null) => void;
   resetSignal: number;
@@ -46,6 +49,8 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   onExplodeChange,
   showBloodFlow,
   showEcg,
+  voiceEnabled,
+  onToggleVoice,
   selectedPartId,
   onSelectPart,
   resetSignal,
@@ -60,6 +65,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
   const [modelLoading, setModelLoading] = useState(true);
   const [modelError, setModelError] = useState<string | null>(null);
+  const [hoverInfo, setHoverInfo] = useState<{ id: string; x: number; y: number } | null>(null);
 
   const handRef = useRef(handState);
   handRef.current = handState;
@@ -107,7 +113,11 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     camera.position.set(0, 0.15, 4.5);
     cameraRef.current = camera;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      preserveDrawingBuffer: true,
+    });
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -313,7 +323,26 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         if (partId) onSelectPartRef.current(partId);
       }
     };
+    const handlePointerMove = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouseNdc, camera);
+      const hits = raycaster.intersectObjects(clickableMeshes, false);
+      if (hits.length > 0) {
+        const partId = hits[0].object.userData.partId as string;
+        if (partId) {
+          setHoverInfo({ id: partId, x: e.clientX - rect.left, y: e.clientY - rect.top });
+          renderer.domElement.style.cursor = 'pointer';
+          return;
+        }
+      }
+      setHoverInfo(null);
+      renderer.domElement.style.cursor = 'grab';
+    };
+
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+    renderer.domElement.addEventListener('pointermove', handlePointerMove);
 
     const handleResize = () => {
       if (!container) return;
@@ -464,6 +493,10 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         if (pointerDotRef.current) {
           pointerDotRef.current.style.opacity = '0';
         }
+        // Subtle idle rotation when no part is selected
+        if (!selectedPartRef.current) {
+          heartRoot.rotation.y += 0.0022;
+        }
       }
 
       const exp = explodeRef.current;
@@ -562,6 +595,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
+      renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       controls.dispose();
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
@@ -585,6 +619,14 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         ? selectedPart.summaryRu
         : selectedPart.summaryUz
     : '';
+
+  useEffect(() => {
+    if (!voiceEnabled || !selectedPart) {
+      stopSpeech();
+      return;
+    }
+    speakText(`${partName}. ${partSummary}`, language);
+  }, [selectedPartId, voiceEnabled, language]);
   const partFunction = selectedPart
     ? language === 'en'
       ? selectedPart.functionEn
@@ -621,6 +663,20 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         </div>
       )}
 
+      {/* Hover Tooltip */}
+      {hoverInfo && HEART_PARTS[hoverInfo.id] && hoverInfo.id !== selectedPartId && (
+        <div
+          className="pointer-events-none absolute z-30 -translate-x-1/2 -translate-y-full rounded-lg border border-cyan-400/40 bg-slate-950/90 px-2.5 py-1 text-[11px] font-semibold text-cyan-200 shadow-lg backdrop-blur"
+          style={{ left: hoverInfo.x, top: hoverInfo.y - 12 }}
+        >
+          {language === 'en'
+            ? HEART_PARTS[hoverInfo.id].nameEn
+            : language === 'ru'
+              ? HEART_PARTS[hoverInfo.id].nameRu
+              : HEART_PARTS[hoverInfo.id].nameUz}
+        </div>
+      )}
+
       {/* Anchor Dot on 3D Part */}
       <div
         ref={anchorDotRef}
@@ -638,13 +694,29 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
           }`}
           style={{ opacity: 0 }}
         >
-          <button
-            onClick={() => onSelectPart(null)}
-            className="absolute right-2.5 top-2.5 rounded-lg p-1 text-slate-400 hover:bg-slate-800/50 hover:text-white"
-            title="Yopish"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="absolute right-2.5 top-2.5 flex items-center gap-1">
+            <button
+              onClick={onToggleVoice}
+              className={`rounded-lg p-1 transition ${
+                voiceEnabled
+                  ? 'text-cyan-400 hover:bg-cyan-500/15'
+                  : 'text-slate-400 hover:bg-slate-800/50'
+              }`}
+              title={voiceEnabled ? 'Ovozni o‘chirish' : 'Ovozli tushuntirish'}
+            >
+              {voiceEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
+            <button
+              onClick={() => {
+                stopSpeech();
+                onSelectPart(null);
+              }}
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-800/50 hover:text-white"
+              title="Yopish"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
 
           <div className="flex items-center gap-2 pr-6">
             <span

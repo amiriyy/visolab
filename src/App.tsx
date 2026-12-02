@@ -2,8 +2,11 @@ import {
   Activity,
   AlertTriangle,
   Atom,
+  Award,
   Camera,
   CameraOff,
+  CheckCircle2,
+  Download,
   Globe,
   Hand,
   Heart,
@@ -17,7 +20,10 @@ import {
   SlidersHorizontal,
   Sun,
   User,
+  Volume2,
+  VolumeX,
   X,
+  XCircle,
 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { AtomLabScene, type AtomElementId } from './components/AtomLabScene';
@@ -26,6 +32,7 @@ import { HeartScene } from './components/HeartScene';
 import { LandingPage } from './components/LandingPage';
 import { MathLabScene, type MathPresetId } from './components/MathLabScene';
 import { SolarLabScene } from './components/SolarLabScene';
+import { HEART_PARTS } from './data/heartData';
 import type {
   AppLanguage,
   CameraQuality,
@@ -35,6 +42,7 @@ import type {
   ThemeMode,
   UserProfile,
 } from './types/lab';
+import { compileMathFormula } from './utils/mathEval';
 
 const INITIAL_HAND: HandState = {
   detected: false,
@@ -90,9 +98,23 @@ export function App() {
   const [explodeAmount, setExplodeAmount] = useState(0);
   const [showBloodFlow, setShowBloodFlow] = useState(true);
   const [showEcg, setShowEcg] = useState(false);
+  const [voiceEnabled, setVoiceEnabled] = useState(true);
   const [selectedPartId, setSelectedPartId] = useState<string | null>(null);
+  // 3D Practical Exam
+  const EXAM_TARGETS = [
+    'left-ventricle',
+    'aortic-arch',
+    'right-atrium',
+    'pulmonary-trunk',
+    'left-coronary',
+  ];
+  const [examActive, setExamActive] = useState(false);
+  const [examStep, setExamStep] = useState(0);
+  const [examScore, setExamScore] = useState(0);
+  const [examFeedback, setExamFeedback] = useState<'correct' | 'wrong' | null>(null);
   // Math
   const [mathPreset, setMathPreset] = useState<MathPresetId>('wave');
+  const [customFormula, setCustomFormula] = useState('sin(x*1.5) * cos(y*1.5) + 0.3*sin(t)');
   const [mathAmp, setMathAmp] = useState(1.0);
   const [mathWireframe, setMathWireframe] = useState(false);
   const [mathAnimate, setMathAnimate] = useState(true);
@@ -125,6 +147,41 @@ export function App() {
     setSolarSpeed(1.0);
     setResetSignal((n) => n + 1);
   };
+
+  const handleSelectPart = (partId: string | null) => {
+    setSelectedPartId(partId);
+    if (examActive && partId) {
+      const targetId = EXAM_TARGETS[examStep];
+      if (partId === targetId) {
+        setExamFeedback('correct');
+        setExamScore((s) => s + 1);
+        setTimeout(() => {
+          setExamFeedback(null);
+          if (examStep + 1 < EXAM_TARGETS.length) {
+            setExamStep((st) => st + 1);
+          } else {
+            setExamActive(false);
+          }
+        }, 1200);
+      } else {
+        setExamFeedback('wrong');
+        setTimeout(() => setExamFeedback(null), 900);
+      }
+    }
+  };
+
+  const handleSnapshot = () => {
+    const canvases = Array.from(document.querySelectorAll('main canvas')) as HTMLCanvasElement[];
+    const webglCanvas = canvases[canvases.length - 1];
+    if (!webglCanvas) return;
+    const link = document.createElement('a');
+    link.download = `visolab-${activeLab}-${Date.now()}.png`;
+    link.href = webglCanvas.toDataURL('image/png');
+    link.click();
+  };
+
+  const formulaError =
+    mathPreset === 'custom' ? compileMathFormula(customFormula).error : null;
 
   if (!inLab) {
     return (
@@ -161,6 +218,14 @@ export function App() {
         onQualityChange={handleQualityChange}
       />
 
+      {/* AR Medical Scanner Corner Reticles */}
+      <div className="pointer-events-none fixed inset-3 z-20">
+        <div className="absolute left-0 top-0 h-5 w-5 border-l-2 border-t-2 border-cyan-400/50 rounded-tl-lg" />
+        <div className="absolute right-0 top-0 h-5 w-5 border-r-2 border-t-2 border-cyan-400/50 rounded-tr-lg" />
+        <div className="absolute bottom-0 left-0 h-5 w-5 border-b-2 border-l-2 border-cyan-400/50 rounded-bl-lg" />
+        <div className="absolute bottom-0 right-0 h-5 w-5 border-b-2 border-r-2 border-cyan-400/50 rounded-br-lg" />
+      </div>
+
       {/* Fullscreen 3D Lab Viewport (No Top Header Bar!) */}
       <main className="relative z-10 h-full w-full">
         {activeLab === 'heart' && (
@@ -171,8 +236,10 @@ export function App() {
             onExplodeChange={setExplodeAmount}
             showBloodFlow={showBloodFlow}
             showEcg={showEcg}
+            voiceEnabled={voiceEnabled}
+            onToggleVoice={() => setVoiceEnabled((v) => !v)}
             selectedPartId={selectedPartId}
-            onSelectPart={setSelectedPartId}
+            onSelectPart={handleSelectPart}
             resetSignal={resetSignal}
             language={language}
             theme={theme}
@@ -182,6 +249,7 @@ export function App() {
           <MathLabScene
             handState={handState}
             preset={mathPreset}
+            customFormula={customFormula}
             amplitude={mathAmp}
             onAmplitudeChange={setMathAmp}
             wireframe={mathWireframe}
@@ -272,8 +340,60 @@ export function App() {
         </span>
       </div>
 
-      {/* Bottom-Right Floating Action Buttons: Tools & Unified Menu */}
+      {/* 3D Practical Exam Floating Challenge */}
+      {examActive && activeLab === 'heart' && (
+        <div className="fixed left-1/2 top-4 z-30 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-cyan-400/40 bg-slate-950/90 px-4 py-2.5 text-xs text-slate-100 shadow-2xl backdrop-blur-xl">
+          <Award className="h-5 w-5 shrink-0 text-amber-400" />
+          <div>
+            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-cyan-400">
+              <span>3D Amaliy Imtihon</span>
+              <span>•</span>
+              <span>
+                {examStep + 1} / {EXAM_TARGETS.length}
+              </span>
+              <span>•</span>
+              <span className="text-emerald-400">Ball: {examScore}</span>
+            </div>
+            <p className="mt-0.5 font-semibold">
+              Toping:{' '}
+              <span className="text-amber-300">
+                {language === 'en'
+                  ? HEART_PARTS[EXAM_TARGETS[examStep]]?.nameEn
+                  : language === 'ru'
+                    ? HEART_PARTS[EXAM_TARGETS[examStep]]?.nameRu
+                    : HEART_PARTS[EXAM_TARGETS[examStep]]?.nameUz}
+              </span>
+            </p>
+          </div>
+          {examFeedback === 'correct' && (
+            <CheckCircle2 className="h-5 w-5 text-emerald-400 animate-bounce" />
+          )}
+          {examFeedback === 'wrong' && (
+            <XCircle className="h-5 w-5 text-rose-400 animate-pulse" />
+          )}
+          <button
+            onClick={() => setExamActive(false)}
+            className="ml-1 rounded-lg p-1 text-slate-400 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+
+      {/* Bottom-Right Floating Action Buttons: Snapshot, Reset, Tools & Unified Menu */}
       <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2">
+        <button
+          onClick={handleSnapshot}
+          title="Rasmga olish (PNG)"
+          className={`flex h-11 w-11 items-center justify-center rounded-2xl border shadow-xl backdrop-blur-xl transition ${
+            isDark
+              ? 'border-slate-700/70 bg-slate-900/80 text-slate-200 hover:border-emerald-400/60 hover:text-emerald-300'
+              : 'border-slate-300 bg-white/85 text-slate-800 hover:border-emerald-500'
+          }`}
+        >
+          <Download className="h-4 w-4" />
+        </button>
+
         <button
           onClick={handleReset}
           title="Tiklash"
@@ -419,6 +539,33 @@ export function App() {
                     {p.label}
                   </button>
                 ))}
+              </div>
+              <div>
+                <div className="mb-1 flex items-center justify-between">
+                  <span className="font-semibold text-amber-400">O‘z formulangiz z = f(x,y,t)</span>
+                  <button
+                    onClick={() => setMathPreset('custom')}
+                    className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                      mathPreset === 'custom'
+                        ? 'bg-amber-400 text-slate-950'
+                        : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    Qo‘llash
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  value={customFormula}
+                  onFocus={() => setMathPreset('custom')}
+                  onChange={(e) => {
+                    setCustomFormula(e.target.value);
+                    setMathPreset('custom');
+                  }}
+                  placeholder="sin(x)*cos(y)"
+                  className="w-full rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-[11px] text-cyan-200 outline-none focus:border-amber-400"
+                />
+                {formulaError && <p className="mt-1 text-[10px] text-rose-400">{formulaError}</p>}
               </div>
               <div>
                 <div className="mb-1 flex justify-between">
@@ -658,6 +805,39 @@ export function App() {
             >
               {isDark ? <Sun className="h-3.5 w-3.5 text-amber-400" /> : <Moon className="h-3.5 w-3.5" />}
               {isDark ? 'Light' : 'Dark'}
+            </button>
+          </div>
+
+          {/* Voice & 3D Practical Exam */}
+          <div className="grid grid-cols-2 gap-1.5 text-xs">
+            <button
+              onClick={() => setVoiceEnabled((v) => !v)}
+              className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 font-semibold ${
+                voiceEnabled
+                  ? 'border-cyan-400/50 bg-cyan-500/15 text-cyan-300'
+                  : 'border-slate-700/60 text-slate-400'
+              }`}
+            >
+              {voiceEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              Ovoz: {voiceEnabled ? 'ON' : 'OFF'}
+            </button>
+            <button
+              onClick={() => {
+                setActiveLab('heart');
+                setExamStep(0);
+                setExamScore(0);
+                setExamFeedback(null);
+                setExamActive((v) => !v);
+                setMenuOpen(false);
+              }}
+              className={`flex items-center justify-center gap-1.5 rounded-xl border py-2 font-semibold ${
+                examActive
+                  ? 'border-amber-400 bg-amber-500/20 text-amber-300'
+                  : 'border-slate-700/60 text-slate-300 hover:border-amber-400/50'
+              }`}
+            >
+              <Award className="h-3.5 w-3.5 text-amber-400" />
+              3D Imtihon
             </button>
           </div>
 
