@@ -24,6 +24,17 @@ interface MeshRecord {
   baseScale: THREE.Vector3;
 }
 
+const HOTSPOTS: { id: string; pos: [number, number, number] }[] = [
+  { id: 'aortic-arch', pos: [0.05, 1.05, 0.05] },
+  { id: 'pulmonary-trunk', pos: [-0.15, 0.55, 0.45] },
+  { id: 'superior-vena-cava', pos: [-0.55, 0.95, -0.05] },
+  { id: 'left-ventricle', pos: [0.42, -0.35, 0.48] },
+  { id: 'right-ventricle', pos: [-0.35, -0.25, 0.55] },
+  { id: 'left-atrium', pos: [0.65, 0.35, -0.1] },
+  { id: 'right-atrium', pos: [-0.62, 0.35, 0.15] },
+  { id: 'left-coronary', pos: [0.12, 0.05, 0.68] },
+];
+
 export const HeartScene: React.FC<HeartSceneProps> = ({
   handState,
   bpm,
@@ -65,7 +76,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       heartRootRef.current.rotation.set(0.05, -0.25, 0);
     }
     if (cameraRef.current && controlsRef.current) {
-      cameraRef.current.position.set(0, 0.2, 4.6);
+      cameraRef.current.position.set(0, 0.15, 4.5);
       controlsRef.current.target.set(0, 0, 0);
       controlsRef.current.update();
     }
@@ -76,7 +87,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     if (!container) return;
 
     const scene = new THREE.Scene();
-    scene.fog = new THREE.FogExp2(0x020617, 0.045);
+    scene.fog = new THREE.FogExp2(0x020617, 0.04);
 
     const camera = new THREE.PerspectiveCamera(
       40,
@@ -84,39 +95,39 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       0.1,
       100
     );
-    camera.position.set(0, 0.2, 4.6);
+    camera.position.set(0, 0.15, 4.5);
     cameraRef.current = camera;
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setSize(container.clientWidth, container.clientHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.25;
+    renderer.toneMappingExposure = 1.3;
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.07;
-    controls.minDistance = 2.0;
-    controls.maxDistance = 9.0;
+    controls.minDistance = 1.8;
+    controls.maxDistance = 8.5;
     controlsRef.current = controls;
 
-    // Medical Studio Three-Point Lighting
-    scene.add(new THREE.AmbientLight(0xe2e8f0, 0.9));
+    // Photorealistic Medical Studio Lighting
+    scene.add(new THREE.AmbientLight(0xf1f5f9, 1.0));
 
-    const keyLight = new THREE.DirectionalLight(0xfff5f5, 2.4);
+    const keyLight = new THREE.DirectionalLight(0xfff5f5, 2.8);
     keyLight.position.set(4, 5, 5);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xbae6fd, 1.1);
+    const fillLight = new THREE.DirectionalLight(0xbae6fd, 1.2);
     fillLight.position.set(-5, 1, 3);
     scene.add(fillLight);
 
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.5);
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.8);
     rimLight.position.set(-3, 4, -5);
     scene.add(rimLight);
 
-    const underLight = new THREE.PointLight(0xf43f5e, 1.0, 10);
+    const underLight = new THREE.PointLight(0xf43f5e, 1.2, 10);
     underLight.position.set(0, -3, 2);
     scene.add(underLight);
 
@@ -139,17 +150,42 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     scene.add(heartRoot);
     heartRootRef.current = heartRoot;
 
+    // Group 1: Photorealistic ZBrush Textured Heart (heart_real.glb)
+    const realHeartGroup = new THREE.Group();
+    heartRoot.add(realHeartGroup);
+
+    // Group 2: 11-Part Dissection Heart (heart.glb) for Exploded View
+    const dissectHeartGroup = new THREE.Group();
+    dissectHeartGroup.visible = false;
+    heartRoot.add(dissectHeartGroup);
+
     const meshRecords: MeshRecord[] = [];
     const clickableMeshes: THREE.Mesh[] = [];
+    const hotspotMeshes: { id: string; mesh: THREE.Mesh }[] = [];
 
-    // Load real anatomical GLB model
+    // Add interactive anatomical hotspot pins on the photorealistic heart
+    const hotspotGeo = new THREE.SphereGeometry(0.055, 16, 16);
+    for (const hs of HOTSPOTS) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0x22d3ee,
+        transparent: true,
+        opacity: 0.85,
+      });
+      const pin = new THREE.Mesh(hotspotGeo, mat);
+      pin.position.set(...hs.pos);
+      pin.userData.partId = hs.id;
+      realHeartGroup.add(pin);
+      clickableMeshes.push(pin);
+      hotspotMeshes.push({ id: hs.id, mesh: pin });
+    }
+
     const loader = new GLTFLoader();
+
+    // 1. Load Photorealistic Textured Heart
     loader.load(
-      '/models/heart.glb',
+      '/models/heart_real.glb',
       (gltf) => {
         const model = gltf.scene;
-
-        // Compute bounding box to center and normalize scale
         const box = new THREE.Box3().setFromObject(model);
         const size = new THREE.Vector3();
         const center = new THREE.Vector3();
@@ -157,60 +193,88 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         box.getCenter(center);
 
         const maxDim = Math.max(size.x, size.y, size.z) || 1;
-        const targetSize = 2.75;
-        const scale = targetSize / maxDim;
+        const scale = 2.85 / maxDim;
 
-        const modelWrapper = new THREE.Group();
-        modelWrapper.scale.setScalar(scale);
-        modelWrapper.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
-        modelWrapper.add(model);
-        heartRoot.add(modelWrapper);
+        const wrapper = new THREE.Group();
+        wrapper.scale.setScalar(scale);
+        wrapper.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+        wrapper.add(model);
 
-        // Register every anatomical mesh with its outward explode vector
+        // Enhance wet biological tissue sheen while keeping ZBrush textures intact
         model.traverse((obj) => {
           if ((obj as THREE.Mesh).isMesh) {
             const mesh = obj as THREE.Mesh;
-            mesh.userData.partId = mesh.name;
-            clickableMeshes.push(mesh);
-
-            // Clone material so each part can highlight independently
-            if (Array.isArray(mesh.material)) {
-              mesh.material = mesh.material.map((m) => m.clone());
-            } else if (mesh.material) {
-              mesh.material = mesh.material.clone();
+            const mat = mesh.material as THREE.MeshStandardMaterial;
+            if (mat) {
+              mat.roughness = Math.min(mat.roughness ?? 0.5, 0.42);
+              mat.metalness = 0.05;
+              mat.needsUpdate = true;
             }
-
-            // Compute mesh center in model local space to determine radial explode direction
-            mesh.geometry.computeBoundingBox();
-            const mCenter = new THREE.Vector3();
-            if (mesh.geometry.boundingBox) {
-              mesh.geometry.boundingBox.getCenter(mCenter);
-            }
-            const dir = mCenter.clone().sub(center);
-            if (dir.lengthSq() < 0.0001) dir.set(0, 0.2, 0.2);
-            dir.normalize().multiplyScalar(0.55 / scale);
-
-            meshRecords.push({
-              id: mesh.name,
-              mesh,
-              basePos: mesh.position.clone(),
-              explodeVec: dir,
-              baseScale: mesh.scale.clone(),
-            });
           }
         });
 
+        realHeartGroup.add(wrapper);
         setModelLoading(false);
       },
       undefined,
       (err) => {
-        console.error('Failed to load heart.glb:', err);
-        setModelError('3D yurak modelini yuklab bo‘lmadi');
+        console.error('Failed to load heart_real.glb:', err);
+        setModelError('Realistik 3D yurak modelini yuklab bo‘lmadi');
         setModelLoading(false);
       }
     );
 
-    // Subtle Oxygenated/Deoxygenated Blood Flow Particles around Great Vessels
+    // 2. Load 11-Part Dissection Heart for Exploded View
+    loader.load('/models/heart.glb', (gltf) => {
+      const model = gltf.scene;
+      const box = new THREE.Box3().setFromObject(model);
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      const maxDim = Math.max(size.x, size.y, size.z) || 1;
+      const scale = 2.75 / maxDim;
+
+      const wrapper = new THREE.Group();
+      wrapper.scale.setScalar(scale);
+      wrapper.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+      wrapper.add(model);
+      dissectHeartGroup.add(wrapper);
+
+      model.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const mesh = obj as THREE.Mesh;
+          mesh.userData.partId = mesh.name;
+          clickableMeshes.push(mesh);
+
+          if (Array.isArray(mesh.material)) {
+            mesh.material = mesh.material.map((m) => m.clone());
+          } else if (mesh.material) {
+            mesh.material = mesh.material.clone();
+          }
+
+          mesh.geometry.computeBoundingBox();
+          const mCenter = new THREE.Vector3();
+          if (mesh.geometry.boundingBox) {
+            mesh.geometry.boundingBox.getCenter(mCenter);
+          }
+          const dir = mCenter.clone().sub(center);
+          if (dir.lengthSq() < 0.0001) dir.set(0, 0.2, 0.2);
+          dir.normalize().multiplyScalar(0.55 / scale);
+
+          meshRecords.push({
+            id: mesh.name,
+            mesh,
+            basePos: mesh.position.clone(),
+            explodeVec: dir,
+            baseScale: mesh.scale.clone(),
+          });
+        }
+      });
+    });
+
+    // Blood Flow Particles
     const flowGroup = new THREE.Group();
     heartRoot.add(flowGroup);
 
@@ -229,7 +293,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       new THREE.Vector3(0.18, 0.72, 0.12),
     ]);
 
-    const pGeo = new THREE.SphereGeometry(0.032, 10, 10);
+    const pGeo = new THREE.SphereGeometry(0.03, 10, 10);
     const redMat = new THREE.MeshBasicMaterial({ color: 0xff4757 });
     const blueMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
     const flowParticles: { mesh: THREE.Mesh; curve: THREE.CatmullRomCurve3; offset: number }[] = [];
@@ -257,7 +321,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       const hits = raycaster.intersectObjects(clickableMeshes, false);
       if (hits.length > 0) {
         const partId = hits[0].object.userData.partId as string;
-        onSelectPartRef.current(partId);
+        if (partId) onSelectPartRef.current(partId);
       }
     };
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
@@ -285,18 +349,17 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       const ctx = ecg.getContext('2d');
       if (!ctx) return;
 
-      // Realistic P-QRS-T cardiac waveform
       let val = 0;
       if (phase > 0.08 && phase < 0.16) {
-        val = Math.sin(((phase - 0.08) / 0.08) * Math.PI) * 0.2; // P wave
+        val = Math.sin(((phase - 0.08) / 0.08) * Math.PI) * 0.2;
       } else if (phase >= 0.2 && phase < 0.23) {
-        val = -0.18; // Q
+        val = -0.18;
       } else if (phase >= 0.23 && phase < 0.27) {
-        val = 0.95; // R spike
+        val = 0.95;
       } else if (phase >= 0.27 && phase < 0.31) {
-        val = -0.32; // S
+        val = -0.32;
       } else if (phase > 0.42 && phase < 0.56) {
-        val = Math.sin(((phase - 0.42) / 0.14) * Math.PI) * 0.28; // T wave
+        val = Math.sin(((phase - 0.42) / 0.14) * Math.PI) * 0.28;
       }
 
       ecgHistory.push(val);
@@ -323,8 +386,8 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       // 1. Physiological Lub-Dub Pulse
       const beatFreq = bpmRef.current / 60;
       const phase = (elapsed * beatFreq) % 1;
-      const lub = Math.exp(-Math.pow((phase - 0.24) / 0.055, 2)) * 0.055;
-      const dub = Math.exp(-Math.pow((phase - 0.42) / 0.05, 2)) * 0.032;
+      const lub = Math.exp(-Math.pow((phase - 0.24) / 0.055, 2)) * 0.05;
+      const dub = Math.exp(-Math.pow((phase - 0.42) / 0.05, 2)) * 0.03;
       const pulse = 1 + lub + dub;
 
       drawEcg(phase);
@@ -368,7 +431,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
             const hits = raycaster.intersectObjects(clickableMeshes, false);
             if (hits.length > 0) {
               const partId = hits[0].object.userData.partId as string;
-              onSelectPartRef.current(partId);
+              if (partId) onSelectPartRef.current(partId);
             }
           }
         }
@@ -383,40 +446,54 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         }
       }
 
-      // 3. Apply Exploded View + Heartbeat + Selection Highlight
+      // 3. Switch between Photorealistic Specimen & Exploded Dissection
       const exp = explodeRef.current;
+      const isDissected = exp > 0.03;
+      realHeartGroup.visible = !isDissected;
+      dissectHeartGroup.visible = isDissected;
+
       const selId = selectedPartRef.current;
 
-      for (const rec of meshRecords) {
-        rec.mesh.position.lerpVectors(
-          rec.basePos,
-          rec.basePos.clone().add(rec.explodeVec),
-          exp
-        );
+      if (!isDissected) {
+        realHeartGroup.scale.setScalar(pulse);
+        for (const hs of hotspotMeshes) {
+          const mat = hs.mesh.material as THREE.MeshBasicMaterial;
+          const active = selId === hs.id;
+          mat.color.setHex(active ? 0xfbbf24 : 0x22d3ee);
+          const s = active ? 1.45 + Math.sin(elapsed * 6) * 0.2 : 1.0;
+          hs.mesh.scale.setScalar(s);
+        }
+      } else {
+        for (const rec of meshRecords) {
+          rec.mesh.position.lerpVectors(
+            rec.basePos,
+            rec.basePos.clone().add(rec.explodeVec),
+            exp
+          );
+          const isChamber =
+            rec.id.includes('ventricle') || rec.id.includes('atrium') || rec.id.includes('wall');
+          const pFactor = isChamber ? pulse : 1 + (pulse - 1) * 0.35;
+          rec.mesh.scale.copy(rec.baseScale).multiplyScalar(pFactor);
 
-        const isChamber =
-          rec.id.includes('ventricle') || rec.id.includes('atrium') || rec.id.includes('wall');
-        const pFactor = isChamber ? pulse : 1 + (pulse - 1) * 0.35;
-        rec.mesh.scale.copy(rec.baseScale).multiplyScalar(pFactor);
-
-        const isSelected = selId === rec.id;
-        const mats = Array.isArray(rec.mesh.material) ? rec.mesh.material : [rec.mesh.material];
-        for (const m of mats) {
-          if (m && 'emissive' in m) {
-            const stdMat = m as THREE.MeshStandardMaterial;
-            if (isSelected) {
-              stdMat.emissive.setHex(0x06b6d4);
-              stdMat.emissiveIntensity = 0.32 + Math.sin(elapsed * 5) * 0.12;
-            } else {
-              stdMat.emissive.setHex(0x000000);
-              stdMat.emissiveIntensity = 0;
+          const isSelected = selId === rec.id;
+          const mats = Array.isArray(rec.mesh.material) ? rec.mesh.material : [rec.mesh.material];
+          for (const m of mats) {
+            if (m && 'emissive' in m) {
+              const stdMat = m as THREE.MeshStandardMaterial;
+              if (isSelected) {
+                stdMat.emissive.setHex(0x06b6d4);
+                stdMat.emissiveIntensity = 0.35 + Math.sin(elapsed * 5) * 0.12;
+              } else {
+                stdMat.emissive.setHex(0x000000);
+                stdMat.emissiveIntensity = 0;
+              }
             }
           }
         }
       }
 
       // 4. Blood Flow Particles
-      flowGroup.visible = bloodFlowRef.current && exp < 0.2;
+      flowGroup.visible = bloodFlowRef.current && !isDissected;
       if (flowGroup.visible) {
         const speed = 0.2 * (bpmRef.current / 72);
         for (const fp of flowParticles) {
@@ -454,12 +531,11 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         <canvas ref={ecgCanvasRef} width={180} height={44} className="rounded bg-slate-900/60" />
       </div>
 
-      {/* Loading / Error State */}
       {modelLoading && (
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-950/75 backdrop-blur-sm">
           <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
           <span className="text-sm font-medium text-cyan-200">
-            Realistik 3D Anatomik Yurak yuklanmoqda...
+            Fotorealistik 3D Yurak yuklanmoqda (7.3 MB)...
           </span>
         </div>
       )}
@@ -470,7 +546,6 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         </div>
       )}
 
-      {/* Virtual Hand Laser Pointer */}
       <div
         ref={pointerDotRef}
         className="pointer-events-none absolute z-20 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-300 bg-emerald-400/40 opacity-0 shadow-[0_0_20px_#34d399] transition-opacity duration-150"
