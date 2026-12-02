@@ -73,3 +73,14 @@ Brauzerda oching: `http://localhost:5173`
 
 - **Jonli veb-taqdimot:** https://amiriyy.github.io/visolab/pitch.html *(klaviatura strelkalari `←` `→` va `F` to‘liq ekran bilan ishlaydi)*
 - **Repo ichidagi fayl:** [`presentation/VisoLab_Pitch.html`](presentation/VisoLab_Pitch.html)
+
+---
+
+## 🚀 Rivojlanish Rejasi (Roadmap)
+
+Ushbu loyiha **AKHU Hackathon | League 2** doirasida bir necha soat ichida noldan qurilgan ishlaydigan MVP hisoblanadi. Keyingi bosqichlarda platformani to‘liq ta’lim ekotizimiga aylantirish rejalashtirilgan:
+
+1. **To‘liq Anatomiya Atlasi:** Inson miyasi, o‘pka, skelet, ko‘z va ovqat hazm qilish tizimlarining fotorealistik 3D modellari.
+2. **Kimyo va Biologiya Laboratoriyasi:** 3D molekulyar bog‘lanishlar, kimyoviy reaksiyalar simulyatsiyasi va DNK tuzilishi.
+3. **O‘qituvchi LMS Paneli:** Sinfdagi o‘quvchilarning 3D imtihon natijalarini kuzatish, uy vazifasi va sinovlar yaratish.
+4. **Maktab va Mobil Integratsiya:** Interaktiv elektron doskalar va smartfonlar uchun optimallashtirilgan AR rejim.
