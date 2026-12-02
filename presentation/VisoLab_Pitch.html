@@ -5,256 +5,555 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>VisoLab — Pitch Presentation | AKHU Hackathon League 2</title>
   <style>
+    @page {
+      size: 1280px 720px;
+      margin: 0;
+    }
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
+    html, body {
+      width: 100%;
+      height: 100%;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
       background: #020617;
       color: #f8fafc;
       overflow: hidden;
-      height: 100vh;
-      width: 100vw;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
-    .deck { position: relative; width: 100%; height: 100%; }
+    .deck {
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
     .slide {
       position: absolute;
       inset: 0;
-      padding: 60px 80px;
+      padding: 54px 72px;
       display: none;
       flex-direction: column;
       justify-content: center;
       background:
-        radial-gradient(circle at 15% 20%, rgba(6, 182, 212, 0.16), transparent 45%),
-        radial-gradient(circle at 85% 75%, rgba(244, 63, 94, 0.12), transparent 45%),
-        #020617;
+        radial-gradient(circle at 12% 18%, rgba(6, 182, 212, 0.16), transparent 42%),
+        radial-gradient(circle at 88% 82%, rgba(244, 63, 94, 0.12), transparent 42%),
+        radial-gradient(circle at 50% 50%, rgba(15, 23, 42, 0.9), #020617);
     }
-    .slide.active { display: flex; animation: fadeIn 0.35s ease; }
-    @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-    .badge {
-      display: inline-block;
+    .slide.active {
+      display: flex;
+      animation: slideIn 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Header & Typography */
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
       width: fit-content;
       padding: 6px 14px;
       border-radius: 999px;
-      background: rgba(6, 182, 212, 0.15);
-      border: 1px solid rgba(34, 211, 238, 0.4);
+      background: rgba(6, 182, 212, 0.12);
+      border: 1px solid rgba(34, 211, 238, 0.38);
       color: #67e8f9;
-      font-size: 13px;
+      font-size: 12px;
       font-weight: 700;
-      letter-spacing: 0.06em;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      margin-bottom: 20px;
+      margin-bottom: 18px;
     }
-    h1 { font-size: 64px; font-weight: 900; line-height: 1.08; margin-bottom: 20px; }
-    h2 { font-size: 42px; font-weight: 800; line-height: 1.15; margin-bottom: 28px; color: #f1f5f9; }
+    .eyebrow.rose {
+      background: rgba(244, 63, 94, 0.12);
+      border-color: rgba(251, 113, 133, 0.4);
+      color: #fda4af;
+    }
+    .eyebrow.emerald {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(52, 211, 153, 0.4);
+      color: #6ee7b7;
+    }
+    .eyebrow.amber {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(251, 191, 36, 0.4);
+      color: #fcd34d;
+    }
+
+    h1 {
+      font-size: 72px;
+      font-weight: 900;
+      letter-spacing: -0.03em;
+      line-height: 1.04;
+      margin-bottom: 18px;
+    }
+    h2 {
+      font-size: 40px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      margin-bottom: 24px;
+      color: #f8fafc;
+    }
     .grad {
-      background: linear-gradient(90deg, #22d3ee, #60a5fa, #fb7185);
+      background: linear-gradient(95deg, #22d3ee 0%, #60a5fa 50%, #fb7185 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
     }
-    p.lead { font-size: 22px; line-height: 1.5; color: #cbd5e1; max-width: 820px; }
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 12px; }
-    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 12px; }
-    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; margin-top: 12px; }
+    .lead {
+      font-size: 21px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      max-width: 840px;
+    }
+
+    /* Grids & Cards */
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
+
     .card {
       background: rgba(15, 23, 42, 0.78);
-      border: 1px solid rgba(51, 65, 85, 0.8);
+      border: 1px solid rgba(51, 65, 85, 0.75);
       border-radius: 20px;
-      padding: 26px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.35);
     }
-    .card h3 { font-size: 20px; font-weight: 700; margin-bottom: 10px; color: #38bdf8; }
-    .card p, .card li { font-size: 16px; line-height: 1.55; color: #cbd5e1; }
-    .card ul { padding-left: 18px; }
-    .stat { font-size: 44px; font-weight: 900; color: #22d3ee; margin-bottom: 6px; }
+    .card.highlight {
+      border-color: rgba(34, 211, 238, 0.45);
+      background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(8, 51, 68, 0.45));
+    }
+    .card h3 {
+      font-size: 19px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #f1f5f9;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card p, .card li {
+      font-size: 15px;
+      line-height: 1.55;
+      color: #94a3b8;
+    }
+    .card strong { color: #e2e8f0; }
+    .card ul { padding-left: 18px; display: flex; flex-direction: column; gap: 8px; }
+
+    .stat-num {
+      font-size: 44px;
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #22d3ee, #38bdf8);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .tag-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    .tag {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 8px;
+      background: rgba(30, 41, 59, 0.9);
+      border: 1px solid rgba(71, 85, 105, 0.6);
+      color: #cbd5e1;
+    }
+
+    /* Gesture Table */
+    .gesture-list { display: flex; flex-direction: column; gap: 12px; }
+    .gesture-item {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(2, 6, 23, 0.65);
+      border: 1px solid rgba(51, 65, 85, 0.6);
+    }
+    .gesture-emoji { font-size: 26px; width: 38px; text-align: center; }
+    .gesture-title { font-size: 15px; font-weight: 700; color: #f8fafc; }
+    .gesture-desc { font-size: 13px; color: #94a3b8; margin-top: 2px; }
+
+    /* Architecture Flow */
+    .arch-flow {
+      display: grid;
+      grid-template-columns: 1fr 40px 1fr 40px 1fr 40px 1fr;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .arch-arrow { text-align: center; font-size: 24px; color: #22d3ee; font-weight: 900; }
+
+    /* Footer & Controls */
+    .progress-bar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, #22d3ee, #fb7185);
+      transition: width 0.3s ease;
+      z-index: 60;
+    }
+    .footer-brand {
+      position: fixed;
+      bottom: 22px;
+      left: 72px;
+      font-size: 12px;
+      color: #64748b;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
     .controls {
       position: fixed;
-      bottom: 24px;
+      bottom: 18px;
       right: 36px;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       z-index: 50;
     }
     .controls button {
       background: rgba(15, 23, 42, 0.9);
       border: 1px solid #334155;
       color: #f8fafc;
-      padding: 10px 16px;
-      border-radius: 12px;
+      padding: 8px 14px;
+      border-radius: 10px;
       cursor: pointer;
       font-weight: 700;
-      font-size: 14px;
+      font-size: 13px;
+      transition: all 0.15s;
     }
     .controls button:hover { border-color: #22d3ee; color: #22d3ee; }
-    .counter { font-size: 13px; color: #94a3b8; font-weight: 600; }
-    .footer-brand {
-      position: fixed;
-      bottom: 28px;
-      left: 80px;
-      font-size: 13px;
-      color: #64748b;
-      font-weight: 600;
-    }
+    .counter { font-size: 13px; color: #94a3b8; font-weight: 700; min-width: 54px; text-align: center; }
+
     @media print {
-      body { overflow: visible; height: auto; }
-      .slide { position: relative; display: flex !important; page-break-after: always; height: 100vh; }
-      .controls { display: none; }
+      html, body { overflow: visible; height: auto; width: 1280px; }
+      .deck { width: 1280px; }
+      .slide {
+        position: relative;
+        display: flex !important;
+        width: 1280px;
+        height: 720px;
+        page-break-after: always;
+        break-after: page;
+      }
+      .controls, .progress-bar { display: none !important; }
     }
   </style>
 </head>
 <body>
+  <div class="progress-bar" id="progressBar" style="width: 10%;"></div>
+
   <div class="deck">
-    <!-- Slide 1: Title -->
+    <!-- SLIDE 1: COVER -->
     <section class="slide active">
-      <span class="badge">AKHU Hackathon | League 2 • EdTech Track</span>
+      <span class="eyebrow">AKHU Hackathon | League 2 • EdTech Track</span>
       <h1><span class="grad">VisoLab</span></h1>
       <p class="lead">
-        Oddiy veb-kamera va sun’iy intellekt yordamida <strong>havoda qo‘l bilan boshqariladigan</strong> 3D virtual laboratoriya.
+        Oddiy veb-kamera va sun’iy intellekt yordamida <strong>havoda qo‘l harakatlari bilan boshqariladigan</strong> fotorealistik 3D AR virtual laboratoriya.
       </p>
-      <div class="grid-3" style="margin-top: 40px; max-width: 820px;">
-        <div class="card"><div class="stat">$0</div><p>Qo‘shimcha VR/jihoz xarajati</p></div>
-        <div class="card"><div class="stat">4 ta</div><p>Interaktiv 3D laboratoriya</p></div>
-        <div class="card"><div class="stat">21 nuqta</div><p>Real-vaqtda qo‘l kuzatuvi</p></div>
+      <div class="grid-4" style="margin-top: 38px;">
+        <div class="card highlight">
+          <div class="stat-num">$0</div>
+          <p><strong>Qo‘shimcha jihoz</strong><br/>VR ko‘zoynaksiz ishlaydi</p>
+        </div>
+        <div class="card">
+          <div class="stat-num">4 ta</div>
+          <p><strong>3D Laboratoriya</strong><br/>Anatomiya, Math, Fizika, Koinot</p>
+        </div>
+        <div class="card">
+          <div class="stat-num">21</div>
+          <p><strong>AI Nuqta</strong><br/>1 va 2 qo‘l real-vaqt kuzatuvi</p>
+        </div>
+        <div class="card">
+          <div class="stat-num">100%</div>
+          <p><strong>Brauzerda</strong><br/>HTTPS jonli demo tayyor</p>
+        </div>
       </div>
     </section>
 
-    <!-- Slide 2: Problem -->
+    <!-- SLIDE 2: MUAMMO -->
     <section class="slide">
-      <span class="badge">Muammo (The Problem)</span>
-      <h2>Nega nazariy bilimlar amaliyotsiz qolib ketmoqda?</h2>
+      <span class="eyebrow rose">Muammo (Problem Statement)</span>
+      <h2>Ta’limda nazariya va amaliyot o‘rtasidagi bo‘shliq</h2>
       <div class="grid-3">
         <div class="card">
-          <h3>💸 Qimmat Jihozlar</h3>
-          <p>Maktab va universitetlarda real anatomik maketlar, fizik stendlar va $3,000+ lik VR ko‘zoynaklar yetishmaydi.</p>
+          <h3>💸 Qimmat Laboratoriyalar</h3>
+          <p>Maktab va universitetlarda real anatomik maketlar, fizik stendlar va <strong>$3,000+</strong> lik VR ko‘zoynaklar yetishmaydi.</p>
         </div>
         <div class="card">
-          <h3>📖 Zerikarli 2D Rasmlar</h3>
-          <p>Talabalar inson yuragi, 3D matematik sirtlar va atom tuzilishini tekis kitob rasmlaridan yodlashga majbur.</p>
+          <h3>📖 Tekis 2D Rasmlar</h3>
+          <p>O‘quvchilar inson yuragi, 3D matematik sirtlar va atom tuzilishini faqat kitobdagi statik rasmlardan yodlashga majbur.</p>
         </div>
         <div class="card">
-          <h3>📉 Past Esda Qolish</h3>
-          <p>Amaliy tajribasiz o‘rganilgan nazariya tez unutiladi va fanga bo‘lgan qiziqishni pasaytiradi.</p>
+          <h3>📉 Past Qiziqish va Esda Qolish</h3>
+          <p>Amaliy tajribasiz o‘rganilgan murakkab mavzular tez unutiladi va talabalarda fanga qiziqishni pasaytiradi.</p>
+        </div>
+      </div>
+      <div class="card highlight" style="margin-top: 22px; display: flex; justify-content: space-between; align-items: center;">
+        <p style="font-size: 17px; color: #e2e8f0;">
+          <strong>Asosiy savol:</strong> Qanday qilib har bir o‘quvchiga <em>hech qanday qimmat uskunalar sotib olmasdan</em> interaktiv 3D laboratoriya berish mumkin?
+        </p>
+      </div>
+    </section>
+
+    <!-- SLIDE 3: YECHIM -->
+    <section class="slide">
+      <span class="eyebrow">Yechim (Our Solution)</span>
+      <h2>Har bir noutbuk — <span class="grad">3D AR Laboratoriya</span></h2>
+      <div class="grid-2">
+        <div class="card highlight">
+          <h3>🎥 Full-Screen AR Muhit</h3>
+          <ul>
+            <li>Brauzer ochilishi bilan veb-kamera orqali <strong>to‘liq ekranli AR foni</strong> yoqiladi — 3D jismlar xuddi sizning oldingizda havoda suzib turadi.</li>
+            <li><strong>Anti-Camera Guard:</strong> Xona qorong‘i yoki kamera xira bo‘lsa, tizim avtomatik ogohlantirib sichqoncha rejimiga o‘tkazadi.</li>
+            <li>Ortiqcha sarlavha va panellarsiz toza interfeys — faqat <strong>Menyu</strong> va <strong>Tools</strong> tugmalari.</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>🎓 Ta’limiy Ekotizim</h3>
+          <ul>
+            <li><strong>Kontekstual 3D Izoh:</strong> Qism tanlanganda aynan o‘sha qism yonida ma’lumot chiqadi.</li>
+            <li><strong>🎤 Ovozli Tushuntiruvchi:</strong> Tanlangan qismni ovoz chiqarib tushuntirib beradi.</li>
+            <li><strong>🏆 3D Amaliy Imtihon:</strong> O‘quvchi so‘ralgan qismni to‘g‘ridan-to‘g‘ri 3D modeldan topadi.</li>
+            <li><strong>🌐 3 til + Dark/Light:</strong> O‘zbek, Ingliz va Rus tillarida.</li>
+          </ul>
         </div>
       </div>
     </section>
 
-    <!-- Slide 3: Solution -->
+    <!-- SLIDE 4: INNOVATSIYA (HAND TRACKING) -->
     <section class="slide">
-      <span class="badge">Yechim (Our Solution)</span>
-      <h2><span class="grad">VisoLab</span> — Har bir noutbukda 3D AR Laboratoriya</h2>
+      <span class="eyebrow amber">Innovatsiya • Apple Vision Pro Uslubi</span>
+      <h2>1 va 2 Qo‘l Bilan Aniq, Silliq Boshqaruv</h2>
       <div class="grid-2">
         <div class="card">
-          <h3>🖐️ Apple Vision Pro uslubida boshqaruv</h3>
-          <ul>
-            <li><strong>1 Qo‘l Rejimi:</strong> 🤏 Chimchilab ushlab aylantirish, ☝️ Ko‘rsatkich barmoq bilan qismni tanlash.</li>
-            <li><strong>2 Qo‘l Rejimi:</strong> 🤏+🤏 Ikki qo‘l bilan Zoom va aylantirish.</li>
-            <li><strong>Anti-Camera Guard:</strong> Kamera xira/qorong‘i bo‘lsa ogohlantirib, sichqoncha rejimiga o‘tkazadi.</li>
-          </ul>
+          <h3>☝️ 1 Qo‘l Rejimi (Pinch-to-Grab Clutch)</h3>
+          <div class="gesture-list" style="margin-top: 14px;">
+            <div class="gesture-item">
+              <div class="gesture-emoji">🤏</div>
+              <div>
+                <div class="gesture-title">Chimchilab ushlab surish</div>
+                <div class="gesture-desc">3D jismni silliq aylantirish (qo‘yib yuborganda joyida to‘xtaydi)</div>
+              </div>
+            </div>
+            <div class="gesture-item">
+              <div class="gesture-emoji">✌️</div>
+              <div>
+                <div class="gesture-title">Ikki barmoq (Tepaga / Pastga)</div>
+                <div class="gesture-desc">1 qo‘lda yaqinlashtirish (Zoom In) va uzoqlashtirish (Zoom Out)</div>
+              </div>
+            </div>
+            <div class="gesture-item">
+              <div class="gesture-emoji">☝️</div>
+              <div>
+                <div class="gesture-title">Ko‘rsatkich barmoq</div>
+                <div class="gesture-desc">Yashil lazer nishon orqali kerakli qismni tanlash</div>
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="card">
-          <h3>🎓 To‘liq Ta’limiy Ekotizim</h3>
-          <ul>
-            <li><strong>Kontekstual 3D Izoh:</strong> Tanlangan qism yonida avtomatik tushuntirish + 🎤 ovozli o‘qib berish.</li>
-            <li><strong>3D Amaliy Imtihon:</strong> O‘quvchi so‘ralgan organ qismini to‘g‘ridan-to‘g‘ri 3D modeldan topadi.</li>
-            <li><strong>3 til + Dark/Light:</strong> O‘zbek, Ingliz va Rus tillarida.</li>
-          </ul>
+        <div class="card highlight">
+          <h3>🙌 2 Qo‘l Rejimi & Signal Filtrlari</h3>
+          <div class="gesture-list" style="margin-top: 14px;">
+            <div class="gesture-item">
+              <div class="gesture-emoji">🤏🤏</div>
+              <div>
+                <div class="gesture-title">Ikki qo‘lda chimchilab tortish</div>
+                <div class="gesture-desc">Tony Stark uslubida ikki qo‘l bilan Zoom va aylantirish</div>
+              </div>
+            </div>
+            <div class="gesture-item">
+              <div class="gesture-emoji">🛡️</div>
+              <div>
+                <div class="gesture-title">Scale-Invariant + Hysteresis + Debounce</div>
+                <div class="gesture-desc">Kaft o‘lchamiga moslashuvchi filtrlar mayda qaltirash va bexosdan sakrashni yo‘qotadi</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Slide 4: 4 Labs -->
+    <!-- SLIDE 5: 4 TA LABORATORIYA -->
     <section class="slide">
-      <span class="badge">Platforma Modullari</span>
-      <h2>4 ta Fan Bo‘yicha Jonli 3D Simulyatsiya</h2>
+      <span class="eyebrow emerald">Ishlaydigan Demo • 4 ta Fan</span>
+      <h2>Bitta Platformada 4 ta Chuqur 3D Simulyatsiya</h2>
       <div class="grid-4">
-        <div class="card">
+        <div class="card highlight">
           <h3>❤️ Anatomiya</h3>
-          <p>Fotorealistik 3D yurak, 11 qismga ajratish, jonli EKG monitor, BPM va qon oqimi.</p>
+          <p><strong>Fotorealistik 3D Yurak</strong> (ZBrush PBR tekstura).</p>
+          <div class="tag-row">
+            <span class="tag">11 qism (Explode)</span>
+            <span class="tag">🩻 Rentgen (X-Ray)</span>
+            <span class="tag">EKG + Aritmiya</span>
+            <span class="tag">💓 Lub-Dub tovush</span>
+          </div>
         </div>
         <div class="card">
           <h3>📈 Matematika 3D</h3>
-          <p>XYZ koordinatada z = f(x, y, t) funksiyalar + istalgan formula kiritish imkoniyati.</p>
+          <p>XYZ koordinata fazosida <strong>z = f(x, y, t)</strong> sirtlari.</p>
+          <div class="tag-row">
+            <span class="tag">4 ta shablon</span>
+            <span class="tag">✍️ O‘z formulangiz</span>
+            <span class="tag">Wireframe</span>
+            <span class="tag">Jonli to‘lqin</span>
+          </div>
         </div>
         <div class="card">
           <h3>⚛️ Fizika</h3>
-          <p>H, He, C, O atom modellari, proton/neytron yadro va elektronlar orbitasi.</p>
+          <p><strong>H, He, C, O</strong> atomlarining kvant-orbital tuzilishi.</p>
+          <div class="tag-row">
+            <span class="tag">Proton / Neytron</span>
+            <span class="tag">Elektron izlari</span>
+            <span class="tag">Atom ma’lumoti</span>
+          </div>
         </div>
         <div class="card">
           <h3>🪐 Astronomiya</h3>
-          <p>Quyosh tizimi sayyoralari, orbitalar va vaqt tezligini boshqarish.</p>
+          <p>2,000 yulduzli kosmosda <strong>Quyosh tizimi</strong>.</p>
+          <div class="tag-row">
+            <span class="tag">Teksturali sayyoralar</span>
+            <span class="tag">Quyosh toji</span>
+            <span class="tag">Bosib ma’lumot olish</span>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- Slide 5: Tech Architecture -->
+    <!-- SLIDE 6: YURAK SIMULYATORI CHUQUR -->
     <section class="slide">
-      <span class="badge">Texnik Arxitektura</span>
-      <h2>100% Brauzerda Ishlovchi Tezkor AI + WebGL</h2>
-      <div class="grid-2">
+      <span class="eyebrow rose">Flagman Modul • Tibbiy Simulyator</span>
+      <h2>Anatomiya: Haqiqiy Tibbiy Tajriba</h2>
+      <div class="grid-3">
         <div class="card">
-          <h3>🧠 Computer Vision (MediaPipe AI)</h3>
-          <p><strong>@mediapipe/tasks-vision</strong> (WASM + lokal model) 21 ta qo‘l nuqtasini 30–60 FPS da internetsiz ham aniqlaydi. Hysteresis, Deadzone va Debounce filtrlari bilan.</p>
+          <h3>🩻 Rentgen (X-Ray) & Qismlarga Ajratish</h3>
+          <p>Tashqi yurak mushagini shaffof gologrammaga aylantirib, <strong>arterial va venoz qon oqimini</strong> ko‘ring yoki 11 ta qismga ajrating.</p>
+        </div>
+        <div class="card highlight">
+          <h3>📈 Klinik Holatlar + EKG</h3>
+          <p><strong>Normal (72)</strong>, <strong>Sport (135)</strong>, <strong>Uyqu (52)</strong> va <strong>Aritmiya</strong> holatlarini almashtiring — EKG grafigi va 💓 <strong>Lub-Dub tovushi</strong> real vaqtda o‘zgaradi.</p>
         </div>
         <div class="card">
-          <h3>🎨 3D Rendering (Three.js + React)</h3>
-          <p><strong>Three.js</strong> PBR materiallar, GLTFLoader, 3D Raycasting (nuqtasiz aniq tanlash), Web Speech API va Tailwind CSS v4.</p>
+          <h3>🎯 Nuqtasiz Raycasting</h3>
+          <p>Yurak ustida ortiqcha nuqtalar yo‘q — ko‘rinmas 11 qismli anatomik kollayder orqali yurakning istalgan qismiga ishora qilib o‘rganing.</p>
         </div>
       </div>
     </section>
 
-    <!-- Slide 6: Impact & Future -->
+    <!-- SLIDE 7: TEXNIK ARXITEKTURA -->
     <section class="slide">
-      <span class="badge">Amaliy Ta’sir va Kelajak</span>
-      <h2>Har bir maktab va talaba uchun ochiq kelajak</h2>
-      <div class="grid-2">
+      <span class="eyebrow">Texnik Amalga Oshirish</span>
+      <h2>100% Brauzerda Ishlovchi Tezkor Arxitektura</h2>
+      <div class="arch-flow">
         <div class="card">
-          <h3>🌍 Amaliy Ta’sir</h3>
+          <h3>1. Kamera</h3>
+          <p>WebRTC <code>getUserMedia</code> + <strong>Anti-Camera Guard</strong> (yorug‘lik va aniqlik nazorati).</p>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="card highlight">
+          <h3>2. MediaPipe AI</h3>
+          <p>Lokal WASM + <code>hand_landmarker.task</code> (internetsiz ham 21 nuqtani aniqlaydi).</p>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="card">
+          <h3>3. Three.js 3D</h3>
+          <p><code>GLTFLoader</code>, PBR teksturalar, Raycaster, 3D → 2D koordinata proyeksiyasi.</p>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="card">
+          <h3>4. Audio & UI</h3>
+          <p>Web Audio API (Lub-Dub), Speech Synthesis, React 19 + TypeScript + Tailwind v4.</p>
+        </div>
+      </div>
+      <div class="card" style="margin-top: 24px; display: flex; justify-content: space-between; align-items: center;">
+        <p><strong>Maxfiylik va Tezlik:</strong> Kamera tasviri hech qanday serverga yuborilmaydi — barcha AI hisob-kitoblari foydalanuvchi qurilmasining o‘zida bajariladi.</p>
+      </div>
+    </section>
+
+    <!-- SLIDE 8: AMALIY TA'SIR -->
+    <section class="slide">
+      <span class="eyebrow emerald">Amaliy Ta’sir va Rivojlanish</span>
+      <h2>Har bir maktab va talaba uchun teng imkoniyat</h2>
+      <div class="grid-2">
+        <div class="card highlight">
+          <h3>🌍 Amaliy Ta’sir (Impact)</h3>
           <ul>
-            <li>O‘zbekistondagi 10,000+ maktab va universitetlar uchun <strong>bepul</strong> virtual laboratoriya.</li>
-            <li>Imkoniyati cheklangan yoki uzoq hududdagi o‘quvchilar uchun teng ta’lim imkoniyati.</li>
+            <li>O‘zbekistondagi <strong>10,000+</strong> maktab va universitetlar uchun $0 xarajatli virtual laboratoriya.</li>
+            <li>Chekka hududlardagi o‘quvchilar ham zamonaviy 3D anatomiya, fizika va matematika tajribalarini bajara oladi.</li>
+            <li>O‘quvchi progressi (<code>O‘rganilgan qismlar</code> va <code>Imtihon bali</code>) avtomatik saqlanadi.</li>
           </ul>
         </div>
         <div class="card">
-          <h3>🚀 Keyingi Qadamlar</h3>
+          <h3>🚀 Kelajak Rejalari (Roadmap)</h3>
           <ul>
-            <li>Boshqa organlar (miya, o‘pka, skelet) va kimyoviy reaksiyalar laboratoriyasini qo‘shish.</li>
-            <li>O‘qituvchilar uchun sinf statistikasi va uy vazifasi tizimi.</li>
+            <li><strong>Yangi 3D Modullar:</strong> Inson miyasi, o‘pka, skelet va kimyoviy reaksiyalar laboratoriyasi.</li>
+            <li><strong>O‘qituvchi Paneli:</strong> Sinf o‘quvchilari natijalarini kuzatish va 3D test topshiriqlari yaratish.</li>
+            <li><strong>Mobil Ilova:</strong> Smartfon kamerasi orqali sinfxonada AR darslar.</li>
           </ul>
         </div>
       </div>
     </section>
 
-    <!-- Slide 7: Thank You -->
+    <!-- SLIDE 9: LIVE DEMO & LINKS -->
     <section class="slide">
-      <span class="badge">Rahmat!</span>
-      <h1><span class="grad">VisoLab</span> — Nazariyadan Amaliyotga</h1>
-      <p class="lead">Savollaringizga javob berishga va jonli demo ko‘rsatishga tayyormiz!</p>
-      <div class="card" style="margin-top: 32px; max-width: 620px;">
-        <p><strong>GitHub Repository:</strong> https://github.com/amiriyy/visolab</p>
+      <span class="eyebrow">Jonli Demo va Manba Kodi</span>
+      <h2>Hozirning o‘zida sinab ko‘ring!</h2>
+      <div class="grid-2" style="margin-top: 12px;">
+        <div class="card highlight">
+          <h3>🌐 Jonli Sayt (HTTPS Live Demo)</h3>
+          <p style="font-size: 20px; font-weight: 800; color: #22d3ee; margin: 12px 0;">
+            https://amiriyy.github.io/visolab/
+          </p>
+          <p>Istalgan noutbuk yoki telefondan kirib, kamera va qo‘l harakatlari bilan sinab ko‘rishingiz mumkin.</p>
+        </div>
+        <div class="card">
+          <h3>💻 GitHub Repository (Public)</h3>
+          <p style="font-size: 20px; font-weight: 800; color: #f8fafc; margin: 12px 0;">
+            https://github.com/amiriyy/visolab
+          </p>
+          <p>Barcha manba kodi, lokal AI modellari, hackathon davomidagi commit tarixi va ushbu taqdimot fayllari.</p>
+        </div>
       </div>
+    </section>
+
+    <!-- SLIDE 10: THANK YOU -->
+    <section class="slide">
+      <span class="eyebrow">E’tiboringiz uchun rahmat!</span>
+      <h1><span class="grad">VisoLab</span></h1>
+      <p class="lead">
+        Nazariyadan amaliyotga — oddiy kamera orqali cheksiz 3D ta’lim.
+      </p>
+      <p style="margin-top: 28px; font-size: 18px; color: #94a3b8;">
+        Savollaringizga javob berishga va jonli demo ko‘rsatishga tayyormiz!
+      </p>
     </section>
   </div>
 
-  <div class="footer-brand">VisoLab • AKHU Hackathon League 2</div>
+  <div class="footer-brand">VisoLab • AKHU Hackathon League 2 (EdTech)</div>
   <div class="controls">
     <button onclick="prev()">← Oldingi</button>
-    <span class="counter" id="counter">1 / 7</span>
+    <span class="counter" id="counter">1 / 10</span>
     <button onclick="next()">Keyingi →</button>
-    <button onclick="window.print()">PDF / Chop etish</button>
+    <button onclick="window.print()">PDF Saqlash</button>
   </div>
 
   <script>
     const slides = document.querySelectorAll('.slide');
+    const progressBar = document.getElementById('progressBar');
     let idx = 0;
     function show(n) {
       slides[idx].classList.remove('active');
       idx = (n + slides.length) % slides.length;
       slides[idx].classList.add('active');
       document.getElementById('counter').textContent = `${idx + 1} / ${slides.length}`;
+      progressBar.style.width = `${((idx + 1) / slides.length) * 100}%`;
     }
     function next() { show(idx + 1); }
     function prev() { show(idx - 1); }
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'ArrowRight' || e.key === ' ') next();
-      if (e.key === 'ArrowLeft') prev();
+      if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') next();
+      if (e.key === 'ArrowLeft' || e.key === 'PageUp') prev();
     });
   </script>
 </body>
