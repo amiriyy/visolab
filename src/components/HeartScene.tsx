@@ -454,6 +454,11 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
               prevHandX = h.x;
               prevHandY = h.y;
               wasPinching = true;
+              // Auto-dismiss floating explanation card when user starts rotating with hand
+              if (h.gesture === 'PINCH' && selectedPartRef.current) {
+                stopSpeech();
+                onSelectPartRef.current(null);
+              }
             }
             const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
             const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
