@@ -350,6 +350,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     let prevTwoDist = 0.35;
     let wasPinching = false;
     let wasTwoPinching = false;
+    let wasExploding = false;
     let lastPointSelectTime = 0;
     let lastExplodeToggleTime = 0;
     const ecgHistory: number[] = new Array(120).fill(0);
@@ -474,11 +475,16 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
           }
 
           if (h.gesture === 'EXPLODE') {
-            const now = performance.now();
-            if (now - lastExplodeToggleTime > 900) {
-              lastExplodeToggleTime = now;
-              onExplodeChangeRef.current(explodeRef.current > 0.1 ? 0 : 0.85);
+            if (!wasExploding) {
+              wasExploding = true;
+              const now = performance.now();
+              if (now - lastExplodeToggleTime > 900) {
+                lastExplodeToggleTime = now;
+                onExplodeChangeRef.current(explodeRef.current > 0.1 ? 0 : 0.85);
+              }
             }
+          } else {
+            wasExploding = false;
           }
 
           if (h.gesture === 'POINT') {

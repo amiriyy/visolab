@@ -55,16 +55,18 @@ function classifyGesture(
   const ringDist = dist2D(landmarks[16], wrist);
   const ringPipDist = dist2D(landmarks[14], wrist);
   const pinkyDist = dist2D(landmarks[20], wrist);
+  const pinkyPipDist = dist2D(landmarks[18], wrist);
 
-  // 3 fingers (Index + Middle + Ring extended, Pinky curled) -> Explode / Split Heart!
+  const pinkyCurled = pinkyDist < pinkyPipDist * 1.08;
+
+  // 3 fingers (Index + Middle + Ring extended, Pinky explicitly curled) -> Explode / Split Heart!
   if (
-    pinchRatio > 0.52 &&
-    indexDist > indexPipDist * 1.12 &&
-    middleDist > middlePipDist * 1.12 &&
-    ringDist > ringPipDist * 1.12 &&
-    indexDist > pinkyDist * 1.14 &&
-    middleDist > pinkyDist * 1.14 &&
-    ringDist > pinkyDist * 1.1
+    pinchRatio > 0.55 &&
+    pinkyCurled &&
+    indexDist > indexPipDist * 1.2 &&
+    middleDist > middlePipDist * 1.2 &&
+    ringDist > ringPipDist * 1.2 &&
+    middleDist > pinkyDist * 1.25
   ) {
     return { gesture: 'EXPLODE', pinchRatio };
   }
@@ -286,7 +288,11 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           if (raw === d[pendKey]) {
             d[cntKey] += 1;
             const needed =
-              raw === 'PINCH' || raw === 'POINT' || raw === 'ZOOM' || raw === 'EXPLODE' ? 2 : 4;
+              raw === 'EXPLODE'
+                ? 6
+                : raw === 'PINCH' || raw === 'POINT' || raw === 'ZOOM'
+                  ? 2
+                  : 4;
             if (d[cntKey] >= needed) {
               d[curKey] = raw;
               d[cntKey] = 0;
