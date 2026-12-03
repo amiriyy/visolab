@@ -656,7 +656,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       stopSpeech();
       return;
     }
-    speakText(`${partName}. ${partSummary}`, language);
+    speakText(`${partName}. ${partSummary}`, language, selectedPart.id);
   }, [selectedPartId, voiceEnabled, language]);
   const partFunction = selectedPart
     ? language === 'en'
