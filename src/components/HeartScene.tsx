@@ -59,6 +59,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   const calloutRef = useRef<HTMLDivElement | null>(null);
 
   const [modelLoading, setModelLoading] = useState(true);
+  const [loadProgress, setLoadProgress] = useState(0);
   const [modelError, setModelError] = useState<string | null>(null);
   const [hoverInfo, setHoverInfo] = useState<{ id: string; x: number; y: number } | null>(null);
 
@@ -206,7 +207,11 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         realHeartGroup.add(wrapper);
         setModelLoading(false);
       },
-      undefined,
+      (xhr) => {
+        if (xhr.total > 0) {
+          setLoadProgress(Math.min(99, Math.round((xhr.loaded / xhr.total) * 100)));
+        }
+      },
       (err) => {
         console.error('Failed to load heart_real.glb:', err);
         setModelError('Realistik 3D yurak modelini yuklab bo‘lmadi');
@@ -770,7 +775,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-950/70 backdrop-blur-sm">
           <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
           <span className="text-sm font-medium text-cyan-200">
-            Fotorealistik 3D Yurak yuklanmoqda...
+            Fotorealistik 3D Yurak yuklanmoqda...{loadProgress > 0 ? ` ${loadProgress}%` : ''}
           </span>
         </div>
       )}
