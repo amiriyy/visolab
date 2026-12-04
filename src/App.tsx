@@ -215,6 +215,7 @@ export function App() {
         onEnterLab={(u) => {
           setUser(u);
           setInLab(true);
+          setHelpOpen(true);
         }}
       />
     );
@@ -970,6 +971,12 @@ export function App() {
                 <p>• 🤏🤏 Ikkala qo‘l bilan chimchilab uzoqlashtirish/yaqinlashtirish: Zoom + Aylantirish</p>
               </div>
             </div>
+            <button
+              onClick={() => setHelpOpen(false)}
+              className="mt-5 w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-500/25 transition hover:from-cyan-400 hover:to-blue-500 active:scale-[0.99]"
+            >
+              Tushunarli
+            </button>
           </div>
         </div>
       )}
