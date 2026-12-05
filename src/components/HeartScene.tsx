@@ -393,6 +393,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     let prevHandY = 0.5;
     let prevTwoDist = 0.35;
     let wasPinching = false;
+    let prevGesture = 'NONE';
     let wasTwoPinching = false;
     let wasExploding = false;
     let lastPointSelectTime = 0;
@@ -501,35 +502,41 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         } else {
           wasTwoPinching = false;
           if (h.gesture === 'PINCH' || h.gesture === 'ZOOM' || h.gesture === 'FIST') {
-            if (!wasPinching) {
+            if (!wasPinching || prevGesture !== h.gesture) {
               prevHandX = h.x;
               prevHandY = h.y;
               wasPinching = true;
+              prevGesture = h.gesture;
               // Auto-dismiss floating explanation card when user starts rotating with hand
               if (h.gesture === 'PINCH' && selectedPartRef.current) {
                 stopSpeech();
                 onSelectPartRef.current(null);
               }
-            }
-            const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
-            const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
-            prevHandX = h.x;
-            prevHandY = h.y;
-
-            if (h.gesture === 'ZOOM') {
-              zoomCameraRadial(camera, controls, dy * 8.0, 1.8, 7.5);
-            } else if (h.gesture === 'FIST' || panModeRef.current) {
-              panCamera(camera, controls, dx * 4.2, dy * 4.2);
             } else {
-              heartRoot.rotation.y += dx * 5.0;
-              heartRoot.rotation.x = THREE.MathUtils.clamp(
-                heartRoot.rotation.x + dy * 3.8,
-                -1.1,
-                1.1
-              );
+              const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
+              const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
+              prevHandX = h.x;
+              prevHandY = h.y;
+
+              if (h.gesture === 'ZOOM') {
+                if (Math.abs(dy) > 0.008) {
+                  const zDy = dy - Math.sign(dy) * 0.008;
+                  zoomCameraRadial(camera, controls, zDy * 8.5, 1.8, 7.5);
+                }
+              } else if (h.gesture === 'FIST' || panModeRef.current) {
+                panCamera(camera, controls, dx * 4.2, dy * 4.2);
+              } else {
+                heartRoot.rotation.y += dx * 5.0;
+                heartRoot.rotation.x = THREE.MathUtils.clamp(
+                  heartRoot.rotation.x + dy * 3.8,
+                  -1.1,
+                  1.1
+                );
+              }
             }
           } else {
             wasPinching = false;
+            prevGesture = h.gesture;
           }
 
           if (h.gesture === 'EXPLODE') {

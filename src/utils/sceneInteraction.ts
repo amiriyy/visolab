@@ -70,10 +70,14 @@ export function panCamera(
   dxWorld: number,
   dyWorld: number
 ) {
+  camera.updateMatrix();
   _panRight.setFromMatrixColumn(camera.matrix, 0).multiplyScalar(-dxWorld);
   _panUp.setFromMatrixColumn(camera.matrix, 1).multiplyScalar(dyWorld);
   camera.position.add(_panRight).add(_panUp);
   controls.target.add(_panRight).add(_panUp);
+  controls.target.x = THREE.MathUtils.clamp(controls.target.x, -2.8, 2.8);
+  controls.target.y = THREE.MathUtils.clamp(controls.target.y, -2.8, 2.8);
+  controls.target.z = THREE.MathUtils.clamp(controls.target.z, -2.8, 2.8);
 }
 
 /**
@@ -93,6 +97,7 @@ export function zoomCameraRadial(
   const nextDist = THREE.MathUtils.clamp(dist + delta, minDist, maxDist);
   _zoomOffset.multiplyScalar(nextDist / dist);
   camera.position.copy(controls.target).add(_zoomOffset);
+  camera.lookAt(controls.target);
 }
 
 /**

@@ -430,7 +430,8 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
 
                 if (activeHands.length > 0) {
                   const lm1 = activeHands[0];
-                  const raw1 = classifyGesture(lm1, debounceRef.current.g1 === 'PINCH');
+                  const prevG1 = debounceRef.current.g1;
+                  const raw1 = classifyGesture(lm1, prevG1 === 'PINCH');
                   const g1 = stabilize(raw1.gesture, 1);
 
                   const alpha = 0.22;
@@ -508,8 +509,13 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                     const rawPX = mapX(lm1[8].x) / vw;
                     const rawPY = mapY(lm1[8].y) / vh;
 
-                    s.x += (rawX - s.x) * alpha;
-                    s.y += (rawY - s.y) * alpha;
+                    if (g1 !== prevG1) {
+                      s.x = rawX;
+                      s.y = rawY;
+                    } else {
+                      s.x += (rawX - s.x) * alpha;
+                      s.y += (rawY - s.y) * alpha;
+                    }
                     s.px += (rawPX - s.px) * 0.28;
                     s.py += (rawPY - s.py) * 0.28;
                     s.pinch += (raw1.pinchRatio - s.pinch) * 0.25;

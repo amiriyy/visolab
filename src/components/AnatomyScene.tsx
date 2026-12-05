@@ -374,6 +374,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
     let handExplodeOffset = 0;
     let prevZoomY = 0.5;
     let wasZooming = false;
+    let prevGesture = 'NONE';
     let lastPointPart: string | null = null;
     let pointDwell = 0;
     let wasPointing = false;
@@ -451,7 +452,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
         } else {
           wasTwoPinching = false;
           if (hand.gesture === 'PINCH' || hand.gesture === 'FIST') {
-            if (wasPinching) {
+            if (wasPinching && prevGesture === hand.gesture) {
               const dx = hand.x - prevHandX;
               const dy = hand.y - prevHandY;
               if (hand.gesture === 'FIST' || panModeRef.current) {
@@ -463,14 +464,19 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
             }
             prevHandX = hand.x;
             prevHandY = hand.y;
+            prevGesture = hand.gesture;
             wasPinching = true;
             wasZooming = false;
           } else if (hand.gesture === 'ZOOM') {
-            if (wasZooming) {
-              const dy = hand.y - prevZoomY;
-              zoomCameraRadial(camera, controls, dy * 8.0, 1.8, 9.0);
+            if (wasZooming && prevGesture === 'ZOOM') {
+              const rawDy = hand.y - prevZoomY;
+              if (Math.abs(rawDy) > 0.008) {
+                const dy = rawDy - Math.sign(rawDy) * 0.008;
+                zoomCameraRadial(camera, controls, dy * 8.5, 1.8, 9.0);
+              }
             }
             prevZoomY = hand.y;
+            prevGesture = 'ZOOM';
             wasZooming = true;
             wasPinching = false;
           } else if (hand.gesture === 'EXPLODE') {
