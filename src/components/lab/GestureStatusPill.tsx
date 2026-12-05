@@ -35,7 +35,9 @@ export const GestureStatusPill: React.FC<GestureStatusPillProps> = ({
             ? t.pinchRotate
             : handBadge.gesture === 'ZOOM'
               ? t.zoomHint
-              : handBadge.gesture === 'EXPLODE'
+              : handBadge.gesture === 'FIST'
+                ? t.fistPanHint
+                : handBadge.gesture === 'EXPLODE'
                 ? t.explodeHint
                 : handBadge.gesture === 'POINT'
                   ? t.pointHint

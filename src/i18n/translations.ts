@@ -7,6 +7,7 @@ export interface UiStrings {
   twoHandPrompt: string;
   pinchRotate: string;
   zoomHint: string;
+  fistPanHint: string;
   explodeHint: string;
   pointHint: string;
   freeHint: string;
@@ -44,6 +45,7 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiStrings> = {
     twoHandPrompt: '🙌 Chimchilab torting (Zoom)',
     pinchRotate: '🤏 Ushlab aylantirish',
     zoomHint: '✌️ Yaqinlashtirish (Zoom)',
+    fistPanHint: '✊ Musht: Tepaga/pastga surish',
     explodeHint: '🤟 3 Barmoq: Ajratish / Yig‘ish',
     pointHint: '☝️ Qismni tanlash',
     freeHint: '🖐️ Erkin (chimchilab ushlang)',
@@ -79,6 +81,7 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiStrings> = {
     twoHandPrompt: '🙌 Pinch both hands to Zoom',
     pinchRotate: '🤏 Pinch & Drag to Rotate',
     zoomHint: '✌️ Two fingers: Zoom',
+    fistPanHint: '✊ Fist: Pan up/down/side',
     explodeHint: '🤟 3 Fingers: Dissect / Assemble',
     pointHint: '☝️ Point to Inspect',
     freeHint: '🖐️ Free (pinch to grab)',
@@ -114,6 +117,7 @@ export const UI_TRANSLATIONS: Record<AppLanguage, UiStrings> = {
     twoHandPrompt: '🙌 Сведите пальцы обеих рук',
     pinchRotate: '🤏 Щипок и вращение',
     zoomHint: '✌️ Два пальца: Масштаб',
+    fistPanHint: '✊ Кулак: Сдвиг вверх/вниз',
     explodeHint: '🤟 3 Пальца: Разборка / Сборка',
     pointHint: '☝️ Укажите на часть',
     freeHint: '🖐️ Свободно (сделайте щипок)',

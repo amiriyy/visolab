@@ -57,6 +57,24 @@ export function setControlsPanMode(controls: OrbitControls, panMode: boolean) {
 }
 
 const _zoomOffset = new THREE.Vector3();
+const _panRight = new THREE.Vector3();
+const _panUp = new THREE.Vector3();
+
+/**
+ * Pans both camera and OrbitControls target together along the camera's screen plane,
+ * so subsequent mouse/touch rotation always orbits smoothly around the new view center.
+ */
+export function panCamera(
+  camera: THREE.PerspectiveCamera,
+  controls: OrbitControls,
+  dxWorld: number,
+  dyWorld: number
+) {
+  _panRight.setFromMatrixColumn(camera.matrix, 0).multiplyScalar(-dxWorld);
+  _panUp.setFromMatrixColumn(camera.matrix, 1).multiplyScalar(dyWorld);
+  camera.position.add(_panRight).add(_panUp);
+  controls.target.add(_panRight).add(_panUp);
+}
 
 /**
  * Zooms camera radially along the vector from `controls.target` instead of mutating `position.z`,
@@ -200,7 +218,7 @@ export function createHandOrbitZoomController({
       }
 
       wasTwoPinching = false;
-      if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
+      if (h.gesture === 'PINCH' || h.gesture === 'ZOOM' || h.gesture === 'FIST') {
         if (!wasPinching) {
           prevX = h.x;
           prevY = h.y;
@@ -213,6 +231,8 @@ export function createHandOrbitZoomController({
 
         if (h.gesture === 'ZOOM') {
           zoomCameraRadial(camera, controls, dy * zoomSpeed, minDist, maxDist);
+        } else if (h.gesture === 'FIST') {
+          panCamera(camera, controls, dx * 4.5, dy * 4.5);
         } else {
           velY = dx * rotSpeedY;
           velX = dy * rotSpeedX;

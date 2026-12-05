@@ -45,12 +45,6 @@ function classifyGesture(
   const palmSize = Math.max(dist2D(wrist, middleMcp), 0.05);
   const pinchRatio = dist2D(thumbTip, indexTip) / palmSize;
 
-  // Hysteresis prevents flickering at the pinch boundary
-  const pinchThreshold = wasPinching ? 0.56 : 0.42;
-  if (pinchRatio < pinchThreshold) {
-    return { gesture: 'PINCH', pinchRatio };
-  }
-
   const indexDist = dist2D(landmarks[8], wrist);
   const indexPipDist = dist2D(landmarks[6], wrist);
   const middleDist = dist2D(landmarks[12], wrist);
@@ -60,7 +54,21 @@ function classifyGesture(
   const pinkyDist = dist2D(landmarks[20], wrist);
   const pinkyPipDist = dist2D(landmarks[18], wrist);
 
+  const indexCurled = indexDist < indexPipDist * 1.06;
+  const middleCurled = middleDist < middlePipDist * 1.06;
+  const ringCurled = ringDist < ringPipDist * 1.06;
   const pinkyCurled = pinkyDist < pinkyPipDist * 1.08;
+
+  // Fist (✊): all 4 fingers curled -> Pan (move up/down/left/right)
+  if (indexCurled && middleCurled && ringCurled && pinkyCurled) {
+    return { gesture: 'FIST', pinchRatio };
+  }
+
+  // Hysteresis prevents flickering at the pinch boundary (middle/ring relaxed so it's not a fist)
+  const pinchThreshold = wasPinching ? 0.56 : 0.42;
+  if (pinchRatio < pinchThreshold) {
+    return { gesture: 'PINCH', pinchRatio };
+  }
 
   // 3 fingers (Index + Middle + Ring extended, Pinky explicitly curled) -> Explode / Split Heart!
   if (
@@ -480,9 +488,15 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                       ctx.setLineDash([]);
                     }
                   } else {
-                    // Single hand: use pinch center for Grab, index tip for Point
-                    const rawX = mapX((lm1[4].x + lm1[8].x) * 0.5) / vw;
-                    const rawY = mapY((lm1[4].y + lm1[8].y) * 0.5) / vh;
+                    // Single hand: use palm center for Fist Pan, pinch center for Grab, index tip for Point
+                    const rawX =
+                      g1 === 'FIST'
+                        ? mapX(lm1[9].x) / vw
+                        : mapX((lm1[4].x + lm1[8].x) * 0.5) / vw;
+                    const rawY =
+                      g1 === 'FIST'
+                        ? mapY(lm1[9].y) / vh
+                        : mapY((lm1[4].y + lm1[8].y) * 0.5) / vh;
                     const rawPX = mapX(lm1[8].x) / vw;
                     const rawPY = mapY(lm1[8].y) / vh;
 
@@ -509,13 +523,15 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                     const color =
                       g1 === 'PINCH'
                         ? '#22d3ee'
-                        : g1 === 'POINT'
-                          ? '#34d399'
-                          : g1 === 'ZOOM'
-                            ? '#fbbf24'
-                            : g1 === 'EXPLODE'
-                              ? '#f43f5e'
-                              : 'rgba(148,163,184,0.55)';
+                        : g1 === 'FIST'
+                          ? '#c084fc'
+                          : g1 === 'POINT'
+                            ? '#34d399'
+                            : g1 === 'ZOOM'
+                              ? '#fbbf24'
+                              : g1 === 'EXPLODE'
+                                ? '#f43f5e'
+                                : 'rgba(148,163,184,0.55)';
                     drawHandSkeleton(ctx, lm1, color, mapX, mapY);
                   }
                 } else {

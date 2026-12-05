@@ -11,6 +11,7 @@ import {
   configureSmartboardControls,
   createAdaptiveQuality,
   disposeObject3D,
+  panCamera,
   setControlsPanMode,
   zoomCameraRadial,
 } from '../utils/sceneInteraction';
@@ -449,13 +450,12 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
           wasPinching = false;
         } else {
           wasTwoPinching = false;
-          if (hand.gesture === 'PINCH') {
+          if (hand.gesture === 'PINCH' || hand.gesture === 'FIST') {
             if (wasPinching) {
               const dx = hand.x - prevHandX;
               const dy = hand.y - prevHandY;
-              if (panModeRef.current) {
-                root.position.x = THREE.MathUtils.clamp(root.position.x + dx * 3.8, -2.5, 2.5);
-                root.position.y = THREE.MathUtils.clamp(root.position.y - dy * 3.8, -2.5, 2.5);
+              if (hand.gesture === 'FIST' || panModeRef.current) {
+                panCamera(camera, controls, dx * 4.2, dy * 4.2);
               } else {
                 root.rotation.y += dx * 4.4;
                 root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.4, -1.35, 1.35);
@@ -581,6 +581,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
       rootRef.current.rotation.set(0.08, -0.22, 0);
     }
     if (controlsRef.current) {
+      controlsRef.current.target.set(0, 0, 0);
       controlsRef.current.reset();
     }
   }, [resetSignal]);

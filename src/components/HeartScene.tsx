@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { applyStudioEnvironment, configureSmartboardControls, createAdaptiveQuality, disposeObject3D, setControlsPanMode, zoomCameraRadial } from '../utils/sceneInteraction';
+import { applyStudioEnvironment, configureSmartboardControls, createAdaptiveQuality, disposeObject3D, panCamera, setControlsPanMode, zoomCameraRadial } from '../utils/sceneInteraction';
 import { HEART_PARTS } from '../data/heartData';
 import type { AppLanguage, HandState, HeartClinicalMode, ThemeMode } from '../types/lab';
 import { playHeartThump } from '../utils/heartAudio';
@@ -500,7 +500,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
           if (pointerDotRef.current) pointerDotRef.current.style.opacity = '0';
         } else {
           wasTwoPinching = false;
-          if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
+          if (h.gesture === 'PINCH' || h.gesture === 'ZOOM' || h.gesture === 'FIST') {
             if (!wasPinching) {
               prevHandX = h.x;
               prevHandY = h.y;
@@ -518,9 +518,8 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
             if (h.gesture === 'ZOOM') {
               zoomCameraRadial(camera, controls, dy * 8.0, 1.8, 7.5);
-            } else if (panModeRef.current) {
-              heartRoot.position.x = THREE.MathUtils.clamp(heartRoot.position.x + dx * 3.8, -2.5, 2.5);
-              heartRoot.position.y = THREE.MathUtils.clamp(heartRoot.position.y - dy * 3.8, -2.5, 2.5);
+            } else if (h.gesture === 'FIST' || panModeRef.current) {
+              panCamera(camera, controls, dx * 4.2, dy * 4.2);
             } else {
               heartRoot.rotation.y += dx * 5.0;
               heartRoot.rotation.x = THREE.MathUtils.clamp(
