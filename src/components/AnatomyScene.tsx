@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { getAnatomyPart } from '../data/anatomyOrgans';
 import type { AnatomyOrganId, AppLanguage, HandState, ThemeMode } from '../types/lab';
-import { configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
+import { applyStudioEnvironment, configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
 
 interface AnatomySceneProps {
   organId: Exclude<AnatomyOrganId, 'heart'>;
@@ -102,8 +102,9 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
     renderer.setSize(container.clientWidth, container.clientHeight);
     const tickQuality = createAdaptiveQuality(renderer, 1.5);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.2;
+    renderer.toneMappingExposure = 1.05;
     container.appendChild(renderer.domElement);
+    const disposeEnv = applyStudioEnvironment(scene, renderer);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     configureSmartboardControls(controls);
@@ -633,6 +634,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       controls.dispose();
+      disposeEnv();
       disposeObject3D(scene);
       renderer.dispose();
       if (container.contains(renderer.domElement)) {

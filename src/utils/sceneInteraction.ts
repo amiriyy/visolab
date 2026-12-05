@@ -1,6 +1,27 @@
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import type { HandState } from '../types/lab';
+
+/**
+ * Generates an IBL studio environment map using RoomEnvironment and returns a dispose callback.
+ */
+export function applyStudioEnvironment(
+  scene: THREE.Scene,
+  renderer: THREE.WebGLRenderer
+): () => void {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const room = new RoomEnvironment();
+  const envRT = pmrem.fromScene(room, 0.04);
+  scene.environment = envRT.texture;
+  scene.environmentIntensity = 0.75;
+  room.dispose();
+  pmrem.dispose();
+  return () => {
+    scene.environment = null;
+    envRT.dispose();
+  };
+}
 
 /**
  * Configures Three.js OrbitControls for smooth mouse, stylus, and multi-touch smartboard usage.

@@ -149,6 +149,7 @@ export function App() {
   const [xrayMode, setXrayMode] = useState(false);
   const [heartSoundEnabled, setHeartSoundEnabled] = useState(false);
   const [explodeAmount, setExplodeAmount] = useState(0);
+  const [sliceLevel, setSliceLevel] = useState(1.5);
   const [showBloodFlow, setShowBloodFlow] = useState(true);
   const [showEcg, setShowEcg] = useState(false);
   const [voiceEnabled, setVoiceEnabled] = useState(true);
@@ -217,6 +218,7 @@ export function App() {
 
   const handleReset = () => {
     setExplodeAmount(0);
+    setSliceLevel(1.5);
     setBpm(72);
     setMathAmp(1.0);
     setAtomSpeed(1.4);
@@ -355,6 +357,7 @@ export function App() {
             selectedPartId={selectedPartId}
             onSelectPart={handleSelectPart}
             resetSignal={resetSignal}
+            sliceLevel={sliceLevel}
             language={language}
             theme={theme}
           />
@@ -657,6 +660,25 @@ export function App() {
                   className="w-full accent-amber-400"
                 />
               </div>
+
+              {activeOrgan === 'heart' && (
+                <div>
+                  <div className="mb-1 flex justify-between">
+                    <span className="font-semibold text-cyan-400">MRI Kesma (Cross-section)</span>
+                    <span className="font-mono font-bold">
+                      {sliceLevel >= 1.4 ? 'To‘liq' : `${Math.round(((1.5 - sliceLevel) / 2.5) * 100)}%`}
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={-100}
+                    max={150}
+                    value={Math.round(sliceLevel * 100)}
+                    onChange={(e) => setSliceLevel(Number(e.target.value) / 100)}
+                    className="w-full accent-cyan-400"
+                  />
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-2 pt-1">
                 <button

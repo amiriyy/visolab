@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
+import { applyStudioEnvironment, configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
 import { HEART_PARTS } from '../data/heartData';
 import type { AppLanguage, HandState, HeartClinicalMode, ThemeMode } from '../types/lab';
 import { playHeartThump } from '../utils/heartAudio';
@@ -24,6 +24,7 @@ interface HeartSceneProps {
   selectedPartId: string | null;
   onSelectPart: (partId: string | null) => void;
   resetSignal: number;
+  sliceLevel?: number;
   language: AppLanguage;
   theme: ThemeMode;
 }
@@ -51,6 +52,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   selectedPartId,
   onSelectPart,
   resetSignal,
+  sliceLevel = 1.5,
   language,
   theme,
 }) => {
@@ -77,6 +79,8 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   soundRef.current = heartSoundEnabled;
   const explodeRef = useRef(explodeAmount);
   explodeRef.current = explodeAmount;
+  const sliceRef = useRef(sliceLevel);
+  sliceRef.current = sliceLevel;
   const bloodFlowRef = useRef(showBloodFlow);
   bloodFlowRef.current = showBloodFlow;
   const selectedPartRef = useRef(selectedPartId);
@@ -124,9 +128,12 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     });
     renderer.setSize(container.clientWidth, container.clientHeight);
     const tickQuality = createAdaptiveQuality(renderer, 1.5);
+    renderer.localClippingEnabled = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.3;
+    renderer.toneMappingExposure = 1.15;
     container.appendChild(renderer.domElement);
+    const disposeEnv = applyStudioEnvironment(scene, renderer);
+    const slicePlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.5);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     configureSmartboardControls(controls);
@@ -199,6 +206,9 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
             if (mat) {
               mat.roughness = Math.min(mat.roughness ?? 0.5, 0.42);
               mat.metalness = 0.05;
+              mat.clippingPlanes = [slicePlane];
+              mat.clipShadows = true;
+              mat.side = THREE.DoubleSide;
               mat.needsUpdate = true;
               realHeartMats.push(mat);
             }
@@ -558,6 +568,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       const selId = selectedPartRef.current;
 
       if (!isDissected) {
+        slicePlane.constant = sliceRef.current;
         realHeartGroup.scale.setScalar(pulse);
         const isXray = xrayRef.current;
         const xrayChanged = isXray !== prevXray;
@@ -656,6 +667,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       controls.dispose();
+      disposeEnv();
       disposeObject3D(scene);
       renderer.dispose();
       if (container.contains(renderer.domElement)) {

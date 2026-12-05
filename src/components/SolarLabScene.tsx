@@ -18,7 +18,7 @@ interface PlanetData {
   radius: number;
   dist: number;
   speed: number;
-  type: 'mercury' | 'venus' | 'earth' | 'mars' | 'jupiter' | 'saturn';
+  type: 'mercury' | 'venus' | 'earth' | 'mars' | 'jupiter' | 'saturn' | 'uranus' | 'neptune';
   distanceAu: string;
   period: string;
   temp: string;
@@ -98,6 +98,30 @@ const PLANETS: PlanetData[] = [
     temp: '-140°C',
     fact: 'Muz va tosh bo‘laklaridan iborat ulkan halqalar tizimiga ega.',
   },
+  {
+    id: 'uranus',
+    name: 'Uran',
+    radius: 0.24,
+    dist: 6.2,
+    speed: 0.24,
+    type: 'uranus',
+    distanceAu: '2.87 mlrd km',
+    period: '84 yil',
+    temp: '-195°C',
+    fact: 'O‘z o‘qi atrofida deyarli yonboshlab (98°) aylanadigan muz giganti.',
+  },
+  {
+    id: 'neptune',
+    name: 'Neptun',
+    radius: 0.23,
+    dist: 7.1,
+    speed: 0.18,
+    type: 'neptune',
+    distanceAu: '4.50 mlrd km',
+    period: '164.8 yil',
+    temp: '-200°C',
+    fact: 'Quyosh tizimidagi eng kuchli — 2,100 km/soat tezlikdagi shamollar sayyorasi.',
+  },
 ];
 
 function mulberry32(seed: number) {
@@ -120,6 +144,8 @@ function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasText
     mars: 505,
     jupiter: 606,
     saturn: 707,
+    uranus: 808,
+    neptune: 909,
   };
   const rand = mulberry32(seedMap[type] ?? 999);
   const c = document.createElement('canvas');
@@ -210,6 +236,24 @@ function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasText
     ctx.fillStyle = 'rgba(248, 250, 252, 0.7)';
     ctx.fillRect(0, 0, 1024, 18);
     ctx.fillRect(0, 494, 1024, 18);
+  } else if (type === 'uranus') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, '#a5f3fc');
+    grad.addColorStop(0.5, '#67e8f9');
+    grad.addColorStop(1, '#22d3ee');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+  } else if (type === 'neptune') {
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, '#1d4ed8');
+    grad.addColorStop(0.5, '#2563eb');
+    grad.addColorStop(1, '#1e3a8a');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 1024, 512);
+    ctx.fillStyle = 'rgba(147, 197, 253, 0.25)';
+    for (let i = 0; i < 40; i++) {
+      ctx.fillRect(rand() * 900, rand() * 500, 40 + rand() * 120, 6 + rand() * 10);
+    }
   } else {
     ctx.fillStyle = type === 'venus' ? '#d97706' : '#64748b';
     ctx.fillRect(0, 0, 1024, 512);
@@ -247,6 +291,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
   const focusGroupRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const flyTargetRef = useRef<THREE.Vector3 | null>(null);
 
   useEffect(() => {
     if (resetSignal === 0) return;
@@ -305,9 +350,8 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
     }
 
     if (cameraRef.current && controlsRef.current) {
-      cameraRef.current.position.set(0, 0.4, 4.4);
+      flyTargetRef.current = new THREE.Vector3(0, 0.4, 4.4);
       controlsRef.current.target.set(0, 0, 0);
-      controlsRef.current.update();
     }
   }, [selectedPlanet]);
 
@@ -446,6 +490,21 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
       planetNodes.push({ data: p, group: pGroup, sphere, offset: idx * 1.15 });
     });
 
+    // Asteroid Belt between Mars (2.95) and Jupiter (4.1)
+    const astCount = 450;
+    const astPos = new Float32Array(astCount * 3);
+    for (let i = 0; i < astCount; i++) {
+      const a = (i / astCount) * Math.PI * 2 + (i % 7) * 0.13;
+      const r = 3.35 + ((i * 37) % 100) / 220;
+      astPos[i * 3] = Math.cos(a) * r;
+      astPos[i * 3 + 1] = (((i * 19) % 100) / 100 - 0.5) * 0.22;
+      astPos[i * 3 + 2] = Math.sin(a) * r;
+    }
+    const astGeo = new THREE.BufferGeometry();
+    astGeo.setAttribute('position', new THREE.BufferAttribute(astPos, 3));
+    const astMat = new THREE.PointsMaterial({ color: 0x94a3b8, size: 0.045, transparent: true, opacity: 0.7 });
+    root.add(new THREE.Points(astGeo, astMat));
+
     const raycaster = new THREE.Raycaster();
     const mouseNdc = new THREE.Vector2();
     let pointerDownPos: { x: number; y: number } | null = null;
@@ -514,6 +573,13 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
           const a = pn.offset + simTime * pn.data.speed;
           pn.group.position.set(Math.cos(a) * pn.data.dist, 0, Math.sin(a) * pn.data.dist);
           pn.sphere.rotation.y += 0.012;
+        }
+      }
+
+      if (flyTargetRef.current) {
+        camera.position.lerp(flyTargetRef.current, 0.09);
+        if (camera.position.distanceTo(flyTargetRef.current) < 0.05) {
+          flyTargetRef.current = null;
         }
       }
 

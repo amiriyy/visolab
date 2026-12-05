@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { configureSmartboardControls, createAdaptiveQuality, createHandOrbitZoomController, disposeObject3D } from '../utils/sceneInteraction';
+import { applyStudioEnvironment, configureSmartboardControls, createAdaptiveQuality, createHandOrbitZoomController, disposeObject3D } from '../utils/sceneInteraction';
 import type { HandState } from '../types/lab';
 
 export type AtomElementId = 'H' | 'He' | 'C' | 'O';
@@ -121,6 +121,7 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
     renderer.setSize(container.clientWidth, container.clientHeight);
     const tickQuality = createAdaptiveQuality(renderer, 1.5);
     container.appendChild(renderer.domElement);
+    const disposeEnv = applyStudioEnvironment(scene, renderer);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     configureSmartboardControls(controls);
@@ -182,6 +183,7 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
       controls.dispose();
+      disposeEnv();
       disposeObject3D(scene);
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
