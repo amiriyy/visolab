@@ -24,8 +24,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ open, onClose, t }) => {
         <div className="space-y-3 text-xs leading-relaxed text-slate-300">
           <div className="rounded-xl bg-slate-950 p-3">
             <p className="mb-1 font-bold text-white">☝️ 1 Qo‘l Rejimi (Vision Pro uslubi):</p>
-            <p>• 🤏 Chimchilab ushlab surish: 3D jismni silliq aylantirish</p>
-            <p>• ✊ Musht qilib surish: Tepaga / pastga / yonlarga siljitish (Pan)</p>
+            <p>• 🤏 Chimchilab ushlab surish: 3D jismni silliq aylantirish (Surish ON bo‘lsa — siljitish)</p>
             <p>• ✌️ Ikki barmoqni tepaga/pastga surish: Yaqinlashtirish (Zoom)</p>
             <p>• 🤟 3 ta barmoq: Organlarni qismlarga ajratish / yig‘ish</p>
             <p>• 🖐️ Barmoqni ochish: Qo‘yib yuborish (jism inersiya bilan to‘xtaydi)</p>

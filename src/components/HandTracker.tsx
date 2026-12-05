@@ -45,6 +45,12 @@ function classifyGesture(
   const palmSize = Math.max(dist2D(wrist, middleMcp), 0.05);
   const pinchRatio = dist2D(thumbTip, indexTip) / palmSize;
 
+  // Hysteresis prevents flickering at the pinch boundary
+  const pinchThreshold = wasPinching ? 0.56 : 0.42;
+  if (pinchRatio < pinchThreshold) {
+    return { gesture: 'PINCH', pinchRatio };
+  }
+
   const indexDist = dist2D(landmarks[8], wrist);
   const indexPipDist = dist2D(landmarks[6], wrist);
   const middleDist = dist2D(landmarks[12], wrist);
@@ -54,21 +60,7 @@ function classifyGesture(
   const pinkyDist = dist2D(landmarks[20], wrist);
   const pinkyPipDist = dist2D(landmarks[18], wrist);
 
-  const indexCurled = indexDist < indexPipDist * 1.06;
-  const middleCurled = middleDist < middlePipDist * 1.06;
-  const ringCurled = ringDist < ringPipDist * 1.06;
   const pinkyCurled = pinkyDist < pinkyPipDist * 1.08;
-
-  // Fist (✊): all 4 fingers curled -> Pan (move up/down/left/right)
-  if (indexCurled && middleCurled && ringCurled && pinkyCurled) {
-    return { gesture: 'FIST', pinchRatio };
-  }
-
-  // Hysteresis prevents flickering at the pinch boundary (middle/ring relaxed so it's not a fist)
-  const pinchThreshold = wasPinching ? 0.56 : 0.42;
-  if (pinchRatio < pinchThreshold) {
-    return { gesture: 'PINCH', pinchRatio };
-  }
 
   // 3 fingers (Index + Middle + Ring extended, Pinky explicitly curled) -> Explode / Split Heart!
   if (
