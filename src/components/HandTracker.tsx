@@ -60,7 +60,23 @@ function classifyGesture(
   const pinkyDist = dist2D(landmarks[20], wrist);
   const pinkyPipDist = dist2D(landmarks[18], wrist);
 
+  const indexCurled = indexDist < indexPipDist * 1.06;
+  const middleCurled = middleDist < middlePipDist * 1.06;
+  const ringCurled = ringDist < ringPipDist * 1.06;
   const pinkyCurled = pinkyDist < pinkyPipDist * 1.08;
+
+  // Thumb-out Fist (👍/✊): 4 fingers curled + thumb extended far from index (pinchRatio > 0.62)
+  // Mutually exclusive with PINCH (< 0.56) so they never conflict!
+  if (
+    pinchRatio > 0.62 &&
+    indexCurled &&
+    middleCurled &&
+    ringCurled &&
+    pinkyCurled &&
+    dist2D(thumbTip, landmarks[5]) > palmSize * 0.35
+  ) {
+    return { gesture: 'FIST', pinchRatio };
+  }
 
   // 3 fingers (Index + Middle + Ring extended, Pinky explicitly curled) -> Explode / Split Heart!
   if (
