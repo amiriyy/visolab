@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import type { HandState } from '../types/lab';
 
 /**
  * Configures Three.js OrbitControls for smooth mouse, stylus, and multi-touch smartboard usage.
@@ -91,6 +92,113 @@ export function createAdaptiveQuality(renderer: THREE.WebGLRenderer, initialCap 
       }
       frameCount = 0;
       accumMs = 0;
+    }
+  };
+}
+
+interface HandControllerOptions {
+  minDist: number;
+  maxDist: number;
+  minRotX?: number;
+  maxRotX?: number;
+  rotSpeedY?: number;
+  rotSpeedX?: number;
+  zoomSpeed?: number;
+  idleSpinY?: number;
+}
+
+/**
+ * Unified Apple-Vision-Pro-style gesture orbit + zoom controller with smooth release inertia.
+ */
+export function createHandOrbitZoomController({
+  minDist,
+  maxDist,
+  minRotX = -1.2,
+  maxRotX = 1.2,
+  rotSpeedY = 4.4,
+  rotSpeedX = 3.2,
+  zoomSpeed = 9.0,
+  idleSpinY = 0,
+}: HandControllerOptions) {
+  let prevX = 0.5;
+  let prevY = 0.5;
+  let prevTwoDist = 0.35;
+  let wasPinching = false;
+  let wasTwoPinching = false;
+  let velY = 0;
+  let velX = 0;
+
+  return (
+    h: HandState,
+    target: THREE.Object3D,
+    camera: THREE.PerspectiveCamera,
+    controls: OrbitControls
+  ) => {
+    if (h.detected) {
+      if (h.handCount === 2 && h.twoHandBothPinched) {
+        if (!wasTwoPinching) {
+          prevX = h.x;
+          prevY = h.y;
+          prevTwoDist = h.twoHandDistance;
+          wasTwoPinching = true;
+        }
+        const dx = Math.abs(h.x - prevX) > 0.0025 ? h.x - prevX : 0;
+        const dy = Math.abs(h.y - prevY) > 0.0025 ? h.y - prevY : 0;
+        const dDist =
+          Math.abs(h.twoHandDistance - prevTwoDist) > 0.0025
+            ? h.twoHandDistance - prevTwoDist
+            : 0;
+        prevX = h.x;
+        prevY = h.y;
+        prevTwoDist = h.twoHandDistance;
+
+        velY = dx * rotSpeedY;
+        velX = dy * rotSpeedX;
+        target.rotation.y += velY;
+        target.rotation.x = THREE.MathUtils.clamp(target.rotation.x + velX, minRotX, maxRotX);
+        if (dDist !== 0) {
+          zoomCameraRadial(camera, controls, -dDist * zoomSpeed, minDist, maxDist);
+        }
+        wasPinching = false;
+        return;
+      }
+
+      wasTwoPinching = false;
+      if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
+        if (!wasPinching) {
+          prevX = h.x;
+          prevY = h.y;
+          wasPinching = true;
+        }
+        const dx = Math.abs(h.x - prevX) > 0.0025 ? h.x - prevX : 0;
+        const dy = Math.abs(h.y - prevY) > 0.0025 ? h.y - prevY : 0;
+        prevX = h.x;
+        prevY = h.y;
+
+        if (h.gesture === 'ZOOM') {
+          zoomCameraRadial(camera, controls, dy * zoomSpeed, minDist, maxDist);
+        } else {
+          velY = dx * rotSpeedY;
+          velX = dy * rotSpeedX;
+          target.rotation.y += velY;
+          target.rotation.x = THREE.MathUtils.clamp(target.rotation.x + velX, minRotX, maxRotX);
+        }
+        return;
+      }
+      wasPinching = false;
+    } else {
+      wasPinching = false;
+      wasTwoPinching = false;
+    }
+
+    // Apply Vision Pro momentum / damping after release
+    if (Math.abs(velY) > 0.0004 || Math.abs(velX) > 0.0004) {
+      target.rotation.y += velY;
+      target.rotation.x = THREE.MathUtils.clamp(target.rotation.x + velX, minRotX, maxRotX);
+      velY *= 0.89;
+      velX *= 0.89;
+    } else if (!h.detected && idleSpinY !== 0) {
+      target.rotation.y += idleSpinY;
     }
   };
 }

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
+import { configureSmartboardControls, createAdaptiveQuality, createHandOrbitZoomController, disposeObject3D } from '../utils/sceneInteraction';
 import type { HandState } from '../types/lab';
 import { compileMathFormula, type CompiledMathFn } from '../utils/mathEval';
 
@@ -158,12 +158,16 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
 
     let animId = 0;
     const clock = new THREE.Clock();
-    let prevHandX = 0.5;
-    let prevHandY = 0.5;
-    let prevTwoDist = 0.35;
-    let wasPinching = false;
-    let wasTwoPinching = false;
     const colorObj = new THREE.Color();
+    const updateHandControls = createHandOrbitZoomController({
+      minDist: 4,
+      maxDist: 15,
+      minRotX: -0.8,
+      maxRotX: 1.2,
+      rotSpeedY: 4.5,
+      rotSpeedX: 3.2,
+      zoomSpeed: 10,
+    });
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
@@ -205,58 +209,7 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
         geo.computeVertexNormals();
       }
 
-      const h = handRef.current;
-      if (h.detected) {
-        if (h.handCount === 2 && h.twoHandBothPinched) {
-          if (!wasTwoPinching) {
-            prevHandX = h.x;
-            prevHandY = h.y;
-            prevTwoDist = h.twoHandDistance;
-            wasTwoPinching = true;
-          }
-          const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
-          const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
-          const dDist =
-            Math.abs(h.twoHandDistance - prevTwoDist) > 0.0025
-              ? h.twoHandDistance - prevTwoDist
-              : 0;
-          prevHandX = h.x;
-          prevHandY = h.y;
-          prevTwoDist = h.twoHandDistance;
-
-          root.rotation.y += dx * 4.0;
-          root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 2.8, -0.8, 1.2);
-          if (dDist !== 0) {
-            zoomCameraRadial(camera, controls, -dDist * 9, 4, 15);
-          }
-          wasPinching = false;
-        } else {
-          wasTwoPinching = false;
-          if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
-            if (!wasPinching) {
-              prevHandX = h.x;
-              prevHandY = h.y;
-              wasPinching = true;
-            }
-            const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
-            const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
-            prevHandX = h.x;
-            prevHandY = h.y;
-
-            if (h.gesture === 'ZOOM') {
-              zoomCameraRadial(camera, controls, dy * 10, 4, 15);
-            } else {
-              root.rotation.y += dx * 4.5;
-              root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.2, -0.8, 1.2);
-            }
-          } else {
-            wasPinching = false;
-          }
-        }
-      } else {
-        wasPinching = false;
-        wasTwoPinching = false;
-      }
+      updateHandControls(handRef.current, root, camera, controls);
 
       controls.update();
       tickQuality(performance.now());

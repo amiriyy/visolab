@@ -5,7 +5,6 @@ import {
   Award,
   Camera,
   CameraOff,
-  CheckCircle2,
   Download,
   Globe,
   Hand,
@@ -26,7 +25,6 @@ import {
   Volume2,
   VolumeX,
   X,
-  XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnatomyScene } from './components/AnatomyScene';
@@ -34,9 +32,13 @@ import { AtomLabScene, type AtomElementId } from './components/AtomLabScene';
 import { HandTracker } from './components/HandTracker';
 import { HeartScene } from './components/HeartScene';
 import { LandingPage } from './components/LandingPage';
+import { ExamBanner } from './components/lab/ExamBanner';
+import { GestureStatusPill } from './components/lab/GestureStatusPill';
+import { HelpModal } from './components/lab/HelpModal';
 import { MathLabScene, type MathPresetId } from './components/MathLabScene';
 import { SolarLabScene } from './components/SolarLabScene';
 import { ORGAN_LIST, getAnatomyPart, getOrganMeta } from './data/anatomyOrgans';
+import { UI_TRANSLATIONS } from './i18n/translations';
 import type {
   AnatomyOrganId,
   AppLanguage,
@@ -107,8 +109,23 @@ export function App() {
 
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    const onKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'Escape') {
+        setHelpOpen(false);
+        setMenuOpen(false);
+        setToolsOpen(false);
+        setSelectedPartId(null);
+      } else if (e.key === 'r' || e.key === 'R') {
+        setResetSignal((n) => n + 1);
+      }
+    };
     document.addEventListener('fullscreenchange', onFs);
-    return () => document.removeEventListener('fullscreenchange', onFs);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('fullscreenchange', onFs);
+      window.removeEventListener('keydown', onKey);
+    };
   }, []);
 
   const toggleFullscreen = () => {
@@ -285,6 +302,7 @@ export function App() {
     );
   }
 
+  const t = UI_TRANSLATIONS[language];
   const isDark = theme === 'dark';
   const showQualityWarning =
     cameraEnabled &&
@@ -416,85 +434,35 @@ export function App() {
       )}
 
       {/* Compact Gesture Status Pill (Bottom-Left) */}
-      <div className="pointer-events-none fixed bottom-4 left-4 z-30 flex items-center gap-2 rounded-full border border-slate-700/60 bg-slate-950/75 px-3.5 py-1.5 text-[11px] text-slate-200 backdrop-blur-xl">
-        <span
-          className={`h-2 w-2 rounded-full ${
-            !cameraEnabled
-              ? 'bg-slate-500'
-              : camStatus === 'loading'
-                ? 'bg-amber-400 animate-ping'
-                : handBadge.detected
-                  ? 'bg-emerald-400 animate-pulse'
-                  : 'bg-cyan-400'
-          }`}
-        />
-        <span>
-          {!cameraEnabled
-            ? 'Sichqoncha rejimi'
-            : camStatus === 'loading'
-              ? 'AI yuklanmoqda...'
-              : handBadge.detected
-                ? handBadge.handCount === 2
-                  ? handBadge.twoHandBothPinched
-                    ? '🤏🤏 2 Qo‘l: Zoom & Aylantirish'
-                    : '🙌 Chimchilab torting (Zoom)'
-                  : handBadge.gesture === 'PINCH'
-                    ? '🤏 Ushlab aylantirish'
-                    : handBadge.gesture === 'ZOOM'
-                      ? '✌️ Yaqinlashtirish (Zoom)'
-                      : handBadge.gesture === 'EXPLODE'
-                        ? '🤟 3 Barmoq: Ajratish / Yig‘ish'
-                        : handBadge.gesture === 'POINT'
-                          ? '☝️ Qismni tanlash'
-                          : '🖐️ Erkin (chimchilab ushlang)'
-                : controlMode === 'dual'
-                  ? '2 qo‘lni ko‘rsating'
-                  : 'Qo‘lni ko‘rsating'}
-        </span>
-      </div>
+      <GestureStatusPill
+        cameraEnabled={cameraEnabled}
+        camStatus={camStatus}
+        controlMode={controlMode}
+        handBadge={handBadge}
+        t={t}
+      />
 
       {/* 3D Practical Exam Floating Challenge */}
-      {examActive && activeLab === 'heart' && (
-        <div className="fixed left-1/2 top-4 z-30 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-cyan-400/40 bg-slate-950/90 px-4 py-2.5 text-xs text-slate-100 shadow-2xl backdrop-blur-xl">
-          <Award className="h-5 w-5 shrink-0 text-amber-400" />
-          <div>
-            <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-cyan-400">
-              <span>3D Amaliy Imtihon</span>
-              <span>•</span>
-              <span>
-                {examStep + 1} / {EXAM_TARGETS.length}
-              </span>
-              <span>•</span>
-              <span className="text-emerald-400">Ball: {examScore}</span>
-            </div>
-            <p className="mt-0.5 font-semibold">
-              Toping:{' '}
-              <span className="text-amber-300">
-                {(() => {
-                  const targetPart = getAnatomyPart(EXAM_TARGETS[examStep]);
-                  return language === 'en'
-                    ? targetPart?.nameEn
-                    : language === 'ru'
-                      ? targetPart?.nameRu
-                      : targetPart?.nameUz;
-                })()}
-              </span>
-            </p>
-          </div>
-          {examFeedback === 'correct' && (
-            <CheckCircle2 className="h-5 w-5 text-emerald-400 animate-bounce" />
-          )}
-          {examFeedback === 'wrong' && (
-            <XCircle className="h-5 w-5 text-rose-400 animate-pulse" />
-          )}
-          <button
-            onClick={() => setExamActive(false)}
-            className="ml-1 rounded-lg p-1 text-slate-400 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
+      {examActive && activeLab === 'heart' && (() => {
+        const targetPart = getAnatomyPart(EXAM_TARGETS[examStep]);
+        const targetName =
+          (language === 'en'
+            ? targetPart?.nameEn
+            : language === 'ru'
+              ? targetPart?.nameRu
+              : targetPart?.nameUz) ?? '';
+        return (
+          <ExamBanner
+            step={examStep}
+            total={EXAM_TARGETS.length}
+            score={examScore}
+            targetName={targetName}
+            feedback={examFeedback}
+            onClose={() => setExamActive(false)}
+            t={t}
+          />
+        );
+      })()}
 
       {/* Anatomy Organ Switcher Bar */}
       {activeLab === 'heart' && !examActive && (
@@ -925,7 +893,7 @@ export function App() {
           {/* 4 Labs Selector */}
           <div>
             <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Laboratoriyalar
+              {t.labsTitle}
             </p>
             <div className="grid grid-cols-2 gap-1.5 text-xs">
               {[
@@ -960,7 +928,7 @@ export function App() {
           {/* Hand Control Mode */}
           <div>
             <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-              Qo‘l Boshqaruvi
+              {t.handControlTitle}
             </p>
             <div className="grid grid-cols-2 gap-1.5 text-xs">
               <button
@@ -971,7 +939,7 @@ export function App() {
                     : 'border-slate-700/60 text-slate-400'
                 }`}
               >
-                <Hand className="h-3.5 w-3.5" /> 1 Qo‘l
+                <Hand className="h-3.5 w-3.5" /> {t.oneHand}
               </button>
               <button
                 onClick={() => setControlMode('dual')}
@@ -981,7 +949,7 @@ export function App() {
                     : 'border-slate-700/60 text-slate-400'
                 }`}
               >
-                🙌 2 Qo‘l
+                {t.twoHands}
               </button>
             </div>
           </div>
@@ -998,7 +966,7 @@ export function App() {
             >
               <span className="flex items-center gap-2">
                 <Monitor className="h-3.5 w-3.5 text-cyan-400" />
-                Doska Rejimi (1.5–3m masofa)
+                {t.boardMode}
               </span>
               <span className="text-[10px] font-bold uppercase">
                 {boardMode ? 'ON' : 'OFF'}
@@ -1008,14 +976,14 @@ export function App() {
             {cameras.length > 0 && (
               <div>
                 <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                  Kamera manbasi
+                  {t.cameraSource}
                 </p>
                 <select
                   value={selectedCameraId}
                   onChange={(e) => setSelectedCameraId(e.target.value)}
                   className="w-full rounded-xl border border-slate-700/70 bg-slate-950/90 px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400"
                 >
-                  <option value="">Avto (Asosiy kamera)</option>
+                  <option value="">{t.autoCamera}</option>
                   {cameras.map((cam) => (
                     <option key={cam.deviceId} value={cam.deviceId}>
                       {cam.label}
@@ -1037,7 +1005,7 @@ export function App() {
               }`}
             >
               {cameraEnabled ? <Camera className="h-3.5 w-3.5" /> : <CameraOff className="h-3.5 w-3.5" />}
-              {cameraEnabled ? 'Kamera ON' : 'Kamera OFF'}
+              {cameraEnabled ? t.cameraOn : t.cameraOff}
             </button>
             <button
               onClick={() => setArBackground((v) => !v)}
@@ -1047,7 +1015,7 @@ export function App() {
                   : 'border-slate-700/60 text-slate-400'
               }`}
             >
-              {arBackground ? 'AR Fon: ON' : 'Studiya Foni'}
+              {arBackground ? t.arOn : t.arOff}
             </button>
           </div>
 
@@ -1088,7 +1056,7 @@ export function App() {
               }`}
             >
               {voiceEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-              Ovoz: {voiceEnabled ? 'ON' : 'OFF'}
+              {voiceEnabled ? t.voiceOn : t.voiceOff}
             </button>
             <button
               onClick={() => {
@@ -1106,7 +1074,7 @@ export function App() {
               }`}
             >
               <Award className="h-3.5 w-3.5 text-amber-400" />
-              3D Imtihon
+              {t.examBtn}
             </button>
           </div>
 
@@ -1118,45 +1086,13 @@ export function App() {
             className="flex w-full items-center justify-center gap-2 rounded-xl border border-slate-700/60 py-2 text-xs font-semibold text-slate-300 hover:border-cyan-400/50"
           >
             <HelpCircle className="h-3.5 w-3.5 text-cyan-400" />
-            Qanday foydalanish? (?)
+            {t.howToUse}
           </button>
         </div>
       )}
 
       {/* How-To-Use (?) Modal */}
-      {helpOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-md">
-          <div className="relative w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-6 text-slate-100 shadow-2xl">
-            <button
-              onClick={() => setHelpOpen(false)}
-              className="absolute right-4 top-4 rounded-lg p-1 text-slate-400 hover:text-white"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <h3 className="mb-4 text-lg font-bold text-cyan-300">VisoLab Boshqaruv Qo‘llanmasi</h3>
-            <div className="space-y-3 text-xs leading-relaxed text-slate-300">
-              <div className="rounded-xl bg-slate-950 p-3">
-                <p className="font-bold text-white mb-1">☝️ 1 Qo‘l Rejimi (Vision Pro uslubi):</p>
-                <p>• 🤏 Chimchilab ushlab surish: 3D jismni silliq aylantirish</p>
-                <p>• ✌️ Ikki barmoqni tepaga/pastga surish: Yaqinlashtirish (Zoom)</p>
-                <p>• 🤟 3 ta barmoq: Yurakni qismlarga ajratish / yig‘ish</p>
-                <p>• 🖐️ Barmoqni ochish: Qo‘yib yuborish (jism joyida qoladi)</p>
-                <p>• ☝️ Faqat ko‘rsatkich barmoq: Qismni nishonga olib izoh chiqarish</p>
-              </div>
-              <div className="rounded-xl bg-slate-950 p-3">
-                <p className="font-bold text-white mb-1">🙌 2 Qo‘l Rejimi:</p>
-                <p>• 🤏🤏 Ikkala qo‘l bilan chimchilab uzoqlashtirish/yaqinlashtirish: Zoom + Aylantirish</p>
-              </div>
-            </div>
-            <button
-              onClick={() => setHelpOpen(false)}
-              className="mt-5 w-full rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 py-2.5 text-sm font-bold text-white shadow-lg shadow-cyan-500/25 transition hover:from-cyan-400 hover:to-blue-500 active:scale-[0.99]"
-            >
-              Tushunarli
-            </button>
-          </div>
-        </div>
-      )}
+      <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} t={t} />
     </div>
   );
 }
