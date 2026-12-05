@@ -6,9 +6,12 @@ interface HandTrackerProps {
   enabled: boolean;
   arBackground: boolean;
   controlMode: HandControlMode;
+  boardMode?: boolean;
+  selectedDeviceId?: string;
   onHandUpdate: (state: HandState) => void;
   onStatusChange: (status: 'idle' | 'loading' | 'ready' | 'error', errorMsg?: string) => void;
   onQualityChange: (quality: CameraQuality) => void;
+  onCamerasDetected?: (devices: { deviceId: string; label: string }[]) => void;
 }
 
 const HAND_CONNECTIONS: [number, number][] = [
@@ -156,9 +159,12 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
   enabled,
   arBackground,
   controlMode,
+  boardMode = false,
+  selectedDeviceId,
   onHandUpdate,
   onStatusChange,
   onQualityChange,
+  onCamerasDetected,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -169,6 +175,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
   const onHandUpdateRef = useRef(onHandUpdate);
   const onStatusChangeRef = useRef(onStatusChange);
   const onQualityChangeRef = useRef(onQualityChange);
+  const onCamerasDetectedRef = useRef(onCamerasDetected);
 
   useEffect(() => {
     arBgRef.current = arBackground;
@@ -176,7 +183,8 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
     onHandUpdateRef.current = onHandUpdate;
     onStatusChangeRef.current = onStatusChange;
     onQualityChangeRef.current = onQualityChange;
-  }, [arBackground, controlMode, onHandUpdate, onStatusChange, onQualityChange]);
+    onCamerasDetectedRef.current = onCamerasDetected;
+  }, [arBackground, controlMode, onHandUpdate, onStatusChange, onQualityChange, onCamerasDetected]);
 
   const smoothRef = useRef({
     x: 0.5,
@@ -236,27 +244,56 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
         const vision = await FilesetResolver.forVisionTasks(`${base}wasm`);
         if (cancelled) return;
 
-        handLandmarker = await HandLandmarker.createFromOptions(vision, {
-          baseOptions: {
-            modelAssetPath: `${base}models/hand_landmarker.task`,
-            delegate: 'GPU',
-          },
-          runningMode: 'VIDEO',
-          numHands: 2,
-          minHandDetectionConfidence: 0.6,
-          minHandPresenceConfidence: 0.6,
-          minTrackingConfidence: 0.6,
-        });
+        const confidence = boardMode ? 0.42 : 0.6;
+        const createLandmarker = async (delegate: 'GPU' | 'CPU') =>
+          HandLandmarker.createFromOptions(vision, {
+            baseOptions: {
+              modelAssetPath: `${base}models/hand_landmarker.task`,
+              delegate,
+            },
+            runningMode: 'VIDEO',
+            numHands: 2,
+            minHandDetectionConfidence: confidence,
+            minHandPresenceConfidence: confidence,
+            minTrackingConfidence: confidence,
+          });
+
+        try {
+          handLandmarker = await createLandmarker('GPU');
+        } catch {
+          handLandmarker = await createLandmarker('CPU');
+        }
 
         if (cancelled) {
           handLandmarker.close();
           return;
         }
 
+        const videoConstraints: MediaTrackConstraints = selectedDeviceId
+          ? { deviceId: { exact: selectedDeviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }
+          : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' };
+
         stream = await navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+          video: videoConstraints,
           audio: false,
         });
+
+        // Enumerate cameras for smartboards with multiple USB/built-in cameras
+        if (navigator.mediaDevices.enumerateDevices) {
+          navigator.mediaDevices
+            .enumerateDevices()
+            .then((devs) => {
+              if (cancelled) return;
+              const cams = devs
+                .filter((d) => d.kind === 'videoinput')
+                .map((d, idx) => ({
+                  deviceId: d.deviceId,
+                  label: d.label || `Kamera ${idx + 1}`,
+                }));
+              onCamerasDetectedRef.current?.(cams);
+            })
+            .catch(() => {});
+        }
 
         if (cancelled) {
           stream.getTracks().forEach((t) => t.stop());
@@ -514,7 +551,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
       if (stream) stream.getTracks().forEach((t) => t.stop());
       if (handLandmarker) handLandmarker.close();
     };
-  }, [enabled]);
+  }, [enabled, boardMode, selectedDeviceId]);
 
   return (
     <>

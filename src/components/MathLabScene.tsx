@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { configureSmartboardControls, createAdaptiveQuality } from '../utils/sceneInteraction';
 import type { HandState } from '../types/lab';
 import { compileMathFormula, type CompiledMathFn } from '../utils/mathEval';
 
@@ -102,12 +103,11 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
       preserveDrawingBuffer: true,
     });
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const tickQuality = createAdaptiveQuality(renderer, 1.5);
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
+    configureSmartboardControls(controls);
     controls.minDistance = 4;
     controls.maxDistance = 16;
     controlsRef.current = controls;
@@ -257,6 +257,7 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
       }
 
       controls.update();
+      tickQuality(performance.now());
       renderer.render(scene, camera);
     };
 

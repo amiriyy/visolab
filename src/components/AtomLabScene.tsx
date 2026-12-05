@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { configureSmartboardControls, createAdaptiveQuality } from '../utils/sceneInteraction';
 import type { HandState } from '../types/lab';
 
 export type AtomElementId = 'H' | 'He' | 'C' | 'O';
@@ -112,12 +113,11 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
       preserveDrawingBuffer: true,
     });
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const tickQuality = createAdaptiveQuality(renderer, 1.5);
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
+    configureSmartboardControls(controls);
     controlsRef.current = controls;
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.75));
@@ -307,6 +307,7 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
       }
 
       controls.update();
+      tickQuality(performance.now());
       renderer.render(scene, camera);
     };
 

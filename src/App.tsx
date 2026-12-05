@@ -13,7 +13,10 @@ import {
   HelpCircle,
   LineChart,
   LogOut,
+  Maximize2,
   Menu,
+  Minimize2,
+  Monitor,
   Moon,
   Orbit,
   RotateCcw,
@@ -25,7 +28,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AtomLabScene, type AtomElementId } from './components/AtomLabScene';
 import { HandTracker } from './components/HandTracker';
 import { HeartScene } from './components/HeartScene';
@@ -86,6 +89,24 @@ export function App() {
     status: 'good',
   });
   const [dismissedQualityWarn, setDismissedQualityWarn] = useState(false);
+  const [boardMode, setBoardMode] = useState(false);
+  const [cameras, setCameras] = useState<{ deviceId: string; label: string }[]>([]);
+  const [selectedCameraId, setSelectedCameraId] = useState('');
+  const [isFullscreen, setIsFullscreen] = useState(false);
+
+  useEffect(() => {
+    const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFs);
+    return () => document.removeEventListener('fullscreenchange', onFs);
+  }, []);
+
+  const toggleFullscreen = () => {
+    if (!document.fullscreenElement) {
+      document.documentElement.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  };
 
   // Floating Popovers (zero permanent clutter!)
   const [menuOpen, setMenuOpen] = useState(false);
@@ -239,9 +260,12 @@ export function App() {
         enabled={cameraEnabled}
         arBackground={arBackground}
         controlMode={controlMode}
+        boardMode={boardMode}
+        selectedDeviceId={selectedCameraId || undefined}
         onHandUpdate={handleHandUpdate}
         onStatusChange={handleStatusChange}
         onQualityChange={handleQualityChange}
+        onCamerasDetected={setCameras}
       />
 
       {/* AR Medical Scanner Corner Reticles */}
@@ -414,9 +438,23 @@ export function App() {
       {/* Bottom-Right Floating Action Buttons: Snapshot, Reset, Tools & Unified Menu */}
       <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2">
         <button
+          onClick={toggleFullscreen}
+          title={isFullscreen ? 'Oddiy ekran' : 'To‘liq ekran (Doska)'}
+          className={`flex ${boardMode ? 'h-12 w-12' : 'h-11 w-11'} items-center justify-center rounded-2xl border shadow-xl backdrop-blur-xl transition ${
+            isFullscreen
+              ? 'border-cyan-400 bg-cyan-500/20 text-cyan-300'
+              : isDark
+                ? 'border-slate-700/70 bg-slate-900/80 text-slate-200 hover:border-cyan-400/60'
+                : 'border-slate-300 bg-white/85 text-slate-800 hover:border-cyan-500'
+          }`}
+        >
+          {isFullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+        </button>
+
+        <button
           onClick={handleSnapshot}
           title="Rasmga olish (PNG)"
-          className={`flex h-11 w-11 items-center justify-center rounded-2xl border shadow-xl backdrop-blur-xl transition ${
+          className={`flex ${boardMode ? 'h-12 w-12' : 'h-11 w-11'} items-center justify-center rounded-2xl border shadow-xl backdrop-blur-xl transition ${
             isDark
               ? 'border-slate-700/70 bg-slate-900/80 text-slate-200 hover:border-emerald-400/60 hover:text-emerald-300'
               : 'border-slate-300 bg-white/85 text-slate-800 hover:border-emerald-500'
@@ -428,7 +466,7 @@ export function App() {
         <button
           onClick={handleReset}
           title="Tiklash"
-          className={`flex h-11 w-11 items-center justify-center rounded-2xl border shadow-xl backdrop-blur-xl transition ${
+          className={`flex ${boardMode ? 'h-12 w-12' : 'h-11 w-11'} items-center justify-center rounded-2xl border shadow-xl backdrop-blur-xl transition ${
             isDark
               ? 'border-slate-700/70 bg-slate-900/80 text-slate-200 hover:border-cyan-400/60'
               : 'border-slate-300 bg-white/85 text-slate-800 hover:border-cyan-500'
@@ -442,7 +480,7 @@ export function App() {
             setToolsOpen((v) => !v);
             setMenuOpen(false);
           }}
-          className={`flex h-11 items-center gap-2 rounded-2xl border px-4 text-xs font-bold shadow-xl backdrop-blur-xl transition ${
+          className={`flex ${boardMode ? 'h-12 px-5 text-sm' : 'h-11 px-4 text-xs'} items-center gap-2 rounded-2xl border font-bold shadow-xl backdrop-blur-xl transition ${
             toolsOpen
               ? 'border-cyan-400 bg-cyan-500 text-slate-950'
               : isDark
@@ -459,7 +497,7 @@ export function App() {
             setMenuOpen((v) => !v);
             setToolsOpen(false);
           }}
-          className={`flex h-11 items-center gap-2 rounded-2xl border px-4 text-xs font-bold shadow-xl backdrop-blur-xl transition ${
+          className={`flex ${boardMode ? 'h-12 px-5 text-sm' : 'h-11 px-4 text-xs'} items-center gap-2 rounded-2xl border font-bold shadow-xl backdrop-blur-xl transition ${
             menuOpen
               ? 'border-cyan-400 bg-cyan-500 text-slate-950'
               : isDark
@@ -847,6 +885,46 @@ export function App() {
                 🙌 2 Qo‘l
               </button>
             </div>
+          </div>
+
+          {/* Smartboard (Doska) Mode & Camera Selector */}
+          <div className="space-y-2">
+            <button
+              onClick={() => setBoardMode((v) => !v)}
+              className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-xs font-semibold transition ${
+                boardMode
+                  ? 'border-cyan-400 bg-cyan-500/20 text-cyan-300'
+                  : 'border-slate-700/60 text-slate-300 hover:border-cyan-400/50'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <Monitor className="h-3.5 w-3.5 text-cyan-400" />
+                Doska Rejimi (1.5–3m masofa)
+              </span>
+              <span className="text-[10px] font-bold uppercase">
+                {boardMode ? 'ON' : 'OFF'}
+              </span>
+            </button>
+
+            {cameras.length > 0 && (
+              <div>
+                <p className="mb-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                  Kamera manbasi
+                </p>
+                <select
+                  value={selectedCameraId}
+                  onChange={(e) => setSelectedCameraId(e.target.value)}
+                  className="w-full rounded-xl border border-slate-700/70 bg-slate-950/90 px-2.5 py-2 text-xs text-slate-200 outline-none focus:border-cyan-400"
+                >
+                  <option value="">Avto (Asosiy kamera)</option>
+                  {cameras.map((cam) => (
+                    <option key={cam.deviceId} value={cam.deviceId}>
+                      {cam.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
           </div>
 
           {/* Camera & AR Settings */}

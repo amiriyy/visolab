@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { configureSmartboardControls, createAdaptiveQuality } from '../utils/sceneInteraction';
 import { HEART_PARTS } from '../data/heartData';
 import type { AppLanguage, HandState, HeartClinicalMode, ThemeMode } from '../types/lab';
 import { playHeartThump } from '../utils/heartAudio';
@@ -121,14 +122,13 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       preserveDrawingBuffer: true,
     });
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const tickQuality = createAdaptiveQuality(renderer, 1.5);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.3;
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
+    configureSmartboardControls(controls);
     controls.minDistance = 1.8;
     controls.maxDistance = 8.5;
     controlsRef.current = controls;
@@ -303,11 +303,22 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       flowParticles.push({ mesh: m, curve: blueCurve, offset: i / 14 });
     }
 
-    // Raycaster
+    // Raycaster (tap vs drag so smartboard/touch rotation doesn't accidentally select)
     const raycaster = new THREE.Raycaster();
     const mouseNdc = new THREE.Vector2();
+    let pointerDownPos: { x: number; y: number } | null = null;
 
     const handlePointerDown = (e: PointerEvent) => {
+      if (e.isPrimary) {
+        pointerDownPos = { x: e.clientX, y: e.clientY };
+      }
+    };
+    const handlePointerUp = (e: PointerEvent) => {
+      if (!e.isPrimary || !pointerDownPos) return;
+      const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      pointerDownPos = null;
+      if (moved >= 8) return;
+
       const rect = renderer.domElement.getBoundingClientRect();
       mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -319,6 +330,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       }
     };
     const handlePointerMove = (e: PointerEvent) => {
+      if (e.pointerType === 'touch') return;
       const rect = renderer.domElement.getBoundingClientRect();
       mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -337,6 +349,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     };
 
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+    renderer.domElement.addEventListener('pointerup', handlePointerUp);
     renderer.domElement.addEventListener('pointermove', handlePointerMove);
 
     const handleResize = () => {
@@ -622,6 +635,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
         calloutRef.current.style.opacity = '0';
       }
 
+      tickQuality(performance.now());
       renderer.render(scene, camera);
     };
 
@@ -631,6 +645,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
+      renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       controls.dispose();
       renderer.dispose();

@@ -2,6 +2,7 @@ import { ArrowLeft, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { configureSmartboardControls, createAdaptiveQuality } from '../utils/sceneInteraction';
 import type { HandState } from '../types/lab';
 
 interface SolarLabSceneProps {
@@ -314,12 +315,11 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
       preserveDrawingBuffer: true,
     });
     renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const tickQuality = createAdaptiveQuality(renderer, 1.5);
     container.appendChild(renderer.domElement);
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.enableDamping = true;
-    controls.dampingFactor = 0.07;
+    configureSmartboardControls(controls);
     controlsRef.current = controls;
 
     scene.add(new THREE.AmbientLight(0xffffff, 0.55));
@@ -432,8 +432,15 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
 
     const raycaster = new THREE.Raycaster();
     const mouseNdc = new THREE.Vector2();
+    let pointerDownPos: { x: number; y: number } | null = null;
     const handlePointerDown = (e: PointerEvent) => {
-      if (selectedRef.current) return;
+      if (e.isPrimary) pointerDownPos = { x: e.clientX, y: e.clientY };
+    };
+    const handlePointerUp = (e: PointerEvent) => {
+      if (!e.isPrimary || !pointerDownPos) return;
+      const moved = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
+      pointerDownPos = null;
+      if (moved >= 8 || selectedRef.current) return;
       const rect = renderer.domElement.getBoundingClientRect();
       mouseNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       mouseNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -445,6 +452,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
       }
     };
     renderer.domElement.addEventListener('pointerdown', handlePointerDown);
+    renderer.domElement.addEventListener('pointerup', handlePointerUp);
 
     const handleResize = () => {
       if (!container) return;
@@ -551,6 +559,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
       }
 
       controls.update();
+      tickQuality(performance.now());
       renderer.render(scene, camera);
     };
 
@@ -560,6 +569,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
+      renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       controls.dispose();
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
