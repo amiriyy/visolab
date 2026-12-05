@@ -11,6 +11,7 @@ import {
   configureSmartboardControls,
   createAdaptiveQuality,
   disposeObject3D,
+  setControlsPanMode,
   zoomCameraRadial,
 } from '../utils/sceneInteraction';
 
@@ -22,6 +23,7 @@ interface AnatomySceneProps {
   selectedPartId: string | null;
   onSelectPart: (partId: string | null) => void;
   resetSignal: number;
+  panMode?: boolean;
   language: AppLanguage;
   theme: ThemeMode;
   examActive?: boolean;
@@ -124,6 +126,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
   selectedPartId,
   onSelectPart,
   resetSignal,
+  panMode = false,
   language,
   theme,
   examActive = false,
@@ -141,6 +144,8 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
   const [hoverInfo, setHoverInfo] = useState<{ id: string; x: number; y: number } | null>(null);
 
   const handRef = handStateRef;
+  const panModeRef = useRef(panMode);
+  panModeRef.current = panMode;
   const xrayRef = useRef(xrayMode);
   xrayRef.current = xrayMode;
   const explodeRef = useRef(explodeAmount);
@@ -448,8 +453,13 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
             if (wasPinching) {
               const dx = hand.x - prevHandX;
               const dy = hand.y - prevHandY;
-              root.rotation.y += dx * 4.4;
-              root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.4, -1.35, 1.35);
+              if (panModeRef.current) {
+                root.position.x = THREE.MathUtils.clamp(root.position.x + dx * 3.8, -2.5, 2.5);
+                root.position.y = THREE.MathUtils.clamp(root.position.y - dy * 3.8, -2.5, 2.5);
+              } else {
+                root.rotation.y += dx * 4.4;
+                root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.4, -1.35, 1.35);
+              }
             }
             prevHandX = hand.x;
             prevHandY = hand.y;
@@ -559,8 +569,15 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
   }, [organId]);
 
   useEffect(() => {
+    if (controlsRef.current) {
+      setControlsPanMode(controlsRef.current, panMode);
+    }
+  }, [panMode]);
+
+  useEffect(() => {
     if (resetSignal === 0) return;
     if (rootRef.current) {
+      rootRef.current.position.set(0, 0, 0);
       rootRef.current.rotation.set(0.08, -0.22, 0);
     }
     if (controlsRef.current) {

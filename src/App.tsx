@@ -17,6 +17,7 @@ import {
   Minimize2,
   Monitor,
   Moon,
+  Move,
   Orbit,
   RotateCcw,
   SlidersHorizontal,
@@ -106,6 +107,7 @@ export function App() {
   const [cameras, setCameras] = useState<{ deviceId: string; label: string }[]>([]);
   const [selectedCameraId, setSelectedCameraId] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [panMode, setPanMode] = useState(false);
 
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
@@ -358,6 +360,7 @@ export function App() {
             onSelectPart={handleSelectPart}
             resetSignal={resetSignal}
             sliceLevel={sliceLevel}
+            panMode={panMode}
             language={language}
             theme={theme}
           />
@@ -371,6 +374,7 @@ export function App() {
             selectedPartId={selectedPartId}
             onSelectPart={handleSelectPart}
             resetSignal={resetSignal}
+            panMode={panMode}
             language={language}
             theme={theme}
             examActive={examActive}
@@ -507,6 +511,23 @@ export function App() {
 
       {/* Bottom-Right Floating Action Buttons: Snapshot, Reset, Tools & Unified Menu */}
       <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2">
+        {activeLab === 'heart' && (
+          <button
+            onClick={() => setPanMode((v) => !v)}
+            title={panMode ? 'Aylantirish rejimiga qaytish' : 'Tepaga/pastga surish (Pan)'}
+            className={`flex ${boardMode ? 'h-12 px-4 text-xs' : 'h-11 px-3 text-[11px]'} items-center justify-center gap-1.5 rounded-2xl border font-bold shadow-xl backdrop-blur-xl transition ${
+              panMode
+                ? 'border-amber-400 bg-amber-500 text-slate-950'
+                : isDark
+                  ? 'border-slate-700/70 bg-slate-900/80 text-slate-200 hover:border-amber-400/60'
+                  : 'border-slate-300 bg-white/85 text-slate-800 hover:border-amber-500'
+            }`}
+          >
+            <Move className="h-4 w-4" />
+            <span className="hidden sm:inline">{panMode ? 'Surish ON' : 'Surish'}</span>
+          </button>
+        )}
+
         <button
           onClick={toggleFullscreen}
           title={isFullscreen ? 'Oddiy ekran' : 'To‘liq ekran (Doska)'}

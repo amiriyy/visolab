@@ -30,7 +30,9 @@ export function applyStudioEnvironment(
 export function configureSmartboardControls(controls: OrbitControls) {
   controls.enableDamping = true;
   controls.dampingFactor = 0.07;
-  controls.enablePan = false;
+  controls.enablePan = true;
+  controls.screenSpacePanning = true;
+  controls.panSpeed = 0.85;
   controls.rotateSpeed = 0.85;
   controls.zoomSpeed = 0.95;
   controls.touches = {
@@ -40,6 +42,18 @@ export function configureSmartboardControls(controls: OrbitControls) {
   if (controls.domElement) {
     controls.domElement.style.touchAction = 'none';
   }
+}
+
+export function setControlsPanMode(controls: OrbitControls, panMode: boolean) {
+  controls.mouseButtons = {
+    LEFT: panMode ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE,
+    MIDDLE: THREE.MOUSE.DOLLY,
+    RIGHT: THREE.MOUSE.PAN,
+  };
+  controls.touches = {
+    ONE: panMode ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE,
+    TWO: THREE.TOUCH.DOLLY_PAN,
+  };
 }
 
 const _zoomOffset = new THREE.Vector3();

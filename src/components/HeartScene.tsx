@@ -3,7 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { applyStudioEnvironment, configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
+import { applyStudioEnvironment, configureSmartboardControls, createAdaptiveQuality, disposeObject3D, setControlsPanMode, zoomCameraRadial } from '../utils/sceneInteraction';
 import { HEART_PARTS } from '../data/heartData';
 import type { AppLanguage, HandState, HeartClinicalMode, ThemeMode } from '../types/lab';
 import { playHeartThump } from '../utils/heartAudio';
@@ -25,6 +25,7 @@ interface HeartSceneProps {
   onSelectPart: (partId: string | null) => void;
   resetSignal: number;
   sliceLevel?: number;
+  panMode?: boolean;
   language: AppLanguage;
   theme: ThemeMode;
 }
@@ -53,6 +54,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   onSelectPart,
   resetSignal,
   sliceLevel = 1.5,
+  panMode = false,
   language,
   theme,
 }) => {
@@ -93,10 +95,19 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   const heartRootRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
+  const panModeRef = useRef(panMode);
+  panModeRef.current = panMode;
+
+  useEffect(() => {
+    if (controlsRef.current) {
+      setControlsPanMode(controlsRef.current, panMode);
+    }
+  }, [panMode]);
 
   useEffect(() => {
     if (resetSignal === 0) return;
     if (heartRootRef.current) {
+      heartRootRef.current.position.set(0, 0, 0);
       heartRootRef.current.rotation.set(0.05, -0.25, 0);
     }
     if (cameraRef.current && controlsRef.current) {
@@ -507,6 +518,9 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
 
             if (h.gesture === 'ZOOM') {
               zoomCameraRadial(camera, controls, dy * 8.0, 1.8, 7.5);
+            } else if (panModeRef.current) {
+              heartRoot.position.x = THREE.MathUtils.clamp(heartRoot.position.x + dx * 3.8, -2.5, 2.5);
+              heartRoot.position.y = THREE.MathUtils.clamp(heartRoot.position.y - dy * 3.8, -2.5, 2.5);
             } else {
               heartRoot.rotation.y += dx * 5.0;
               heartRoot.rotation.x = THREE.MathUtils.clamp(
