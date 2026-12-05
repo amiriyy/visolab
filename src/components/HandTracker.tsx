@@ -260,7 +260,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
         const vision = await FilesetResolver.forVisionTasks(`${base}wasm`);
         if (cancelled) return;
 
-        const confidence = boardMode ? 0.42 : 0.6;
+        const confidence = boardMode ? 0.55 : 0.72;
         const createLandmarker = async (delegate: 'GPU' | 'CPU') =>
           HandLandmarker.createFromOptions(vision, {
             baseOptions: {
@@ -424,7 +424,15 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
 
               {
                 const result = handLandmarker.detectForVideo(vid, now);
-                const hands = result.landmarks ?? [];
+                const rawHands = result.landmarks ?? [];
+                const minScore = boardMode ? 0.55 : 0.72;
+                const hands = rawHands.filter((lm, idx) => {
+                  const score = result.handedness?.[idx]?.[0]?.score ?? 0;
+                  if (score < minScore) return false;
+                  const palmSize = dist2D(lm[0], lm[9]);
+                  const palmWidth = dist2D(lm[5], lm[17]);
+                  return palmSize >= 0.04 && palmSize <= 0.5 && palmWidth >= palmSize * 0.25;
+                });
                 const isDualMode = controlModeRef.current === 'dual';
                 const activeHands = isDualMode ? hands.slice(0, 2) : hands.slice(0, 1);
 
