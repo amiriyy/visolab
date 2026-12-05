@@ -29,14 +29,16 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { AnatomyScene } from './components/AnatomyScene';
 import { AtomLabScene, type AtomElementId } from './components/AtomLabScene';
 import { HandTracker } from './components/HandTracker';
 import { HeartScene } from './components/HeartScene';
 import { LandingPage } from './components/LandingPage';
 import { MathLabScene, type MathPresetId } from './components/MathLabScene';
 import { SolarLabScene } from './components/SolarLabScene';
-import { HEART_PARTS } from './data/heartData';
+import { ORGAN_LIST, getAnatomyPart, getOrganMeta } from './data/anatomyOrgans';
 import type {
+  AnatomyOrganId,
   AppLanguage,
   CameraQuality,
   HandControlMode,
@@ -47,6 +49,7 @@ import type {
   UserProfile,
 } from './types/lab';
 import { compileMathFormula } from './utils/mathEval';
+import { speakText, stopSpeech } from './utils/speech';
 
 const INITIAL_HAND: HandState = {
   detected: false,
@@ -75,6 +78,7 @@ export function App() {
 
   // Core Lab State
   const [activeLab, setActiveLab] = useState<LabType>('heart');
+  const [activeOrgan, setActiveOrgan] = useState<AnatomyOrganId>('heart');
   const [language, setLanguage] = useState<AppLanguage>('uz');
   const [theme, setTheme] = useState<ThemeMode>('dark');
   const [cameraEnabled, setCameraEnabled] = useState(true);
@@ -137,13 +141,12 @@ export function App() {
     return Number(localStorage.getItem('visolab_best_exam') || 0);
   });
   // 3D Practical Exam
-  const EXAM_TARGETS = [
-    'left-ventricle',
-    'aortic-arch',
-    'right-atrium',
-    'pulmonary-trunk',
-    'left-coronary',
-  ];
+  const EXAM_TARGETS =
+    activeOrgan === 'heart'
+      ? ['left-ventricle', 'aortic-arch', 'right-atrium', 'pulmonary-trunk', 'left-coronary']
+      : getOrganMeta(activeOrgan)
+          .parts.slice(0, 5)
+          .map((p) => p.id);
   const [examActive, setExamActive] = useState(false);
   const [examStep, setExamStep] = useState(0);
   const [examScore, setExamScore] = useState(0);
@@ -186,6 +189,20 @@ export function App() {
 
   const handleSelectPart = (partId: string | null) => {
     setSelectedPartId(partId);
+    if (!partId) {
+      if (activeOrgan !== 'heart') stopSpeech();
+    } else if (activeOrgan !== 'heart' && voiceEnabled && !examActive) {
+      const part = getAnatomyPart(partId);
+      if (part) {
+        const spoken =
+          language === 'en'
+            ? `${part.nameEn}. ${part.summaryEn}`
+            : language === 'ru'
+              ? `${part.nameRu}. ${part.summaryRu}`
+              : `${part.nameUz}. ${part.summaryUz}`;
+        speakText(spoken, language, partId);
+      }
+    }
     if (partId && !learnedParts.includes(partId)) {
       const next = [...learnedParts, partId];
       setLearnedParts(next);
@@ -278,7 +295,7 @@ export function App() {
 
       {/* Fullscreen 3D Lab Viewport (No Top Header Bar!) */}
       <main className="relative z-10 h-full w-full">
-        {activeLab === 'heart' && (
+        {activeLab === 'heart' && activeOrgan === 'heart' && (
           <HeartScene
             handState={handState}
             bpm={bpm}
@@ -296,6 +313,21 @@ export function App() {
             resetSignal={resetSignal}
             language={language}
             theme={theme}
+          />
+        )}
+        {activeLab === 'heart' && activeOrgan !== 'heart' && (
+          <AnatomyScene
+            organId={activeOrgan}
+            handState={handState}
+            xrayMode={xrayMode}
+            explodeAmount={explodeAmount}
+            selectedPartId={selectedPartId}
+            onSelectPart={handleSelectPart}
+            resetSignal={resetSignal}
+            language={language}
+            theme={theme}
+            examActive={examActive}
+            examTargetId={examActive ? EXAM_TARGETS[examStep] : null}
           />
         )}
         {activeLab === 'math' && (
@@ -412,11 +444,14 @@ export function App() {
             <p className="mt-0.5 font-semibold">
               Toping:{' '}
               <span className="text-amber-300">
-                {language === 'en'
-                  ? HEART_PARTS[EXAM_TARGETS[examStep]]?.nameEn
-                  : language === 'ru'
-                    ? HEART_PARTS[EXAM_TARGETS[examStep]]?.nameRu
-                    : HEART_PARTS[EXAM_TARGETS[examStep]]?.nameUz}
+                {(() => {
+                  const targetPart = getAnatomyPart(EXAM_TARGETS[examStep]);
+                  return language === 'en'
+                    ? targetPart?.nameEn
+                    : language === 'ru'
+                      ? targetPart?.nameRu
+                      : targetPart?.nameUz;
+                })()}
               </span>
             </p>
           </div>
@@ -432,6 +467,44 @@ export function App() {
           >
             <X className="h-4 w-4" />
           </button>
+        </div>
+      )}
+
+      {/* Anatomy Organ Switcher Bar */}
+      {activeLab === 'heart' && !examActive && (
+        <div
+          className={`fixed left-1/2 top-4 z-30 flex -translate-x-1/2 items-center gap-1 rounded-2xl border p-1 shadow-xl backdrop-blur-xl ${
+            isDark
+              ? 'border-slate-700/70 bg-slate-900/80 text-slate-200'
+              : 'border-slate-300 bg-white/85 text-slate-800'
+          }`}
+        >
+          {ORGAN_LIST.map((org) => {
+            const active = activeOrgan === org.id;
+            const label =
+              language === 'en' ? org.labelEn : language === 'ru' ? org.labelRu : org.labelUz;
+            return (
+              <button
+                key={org.id}
+                onClick={() => {
+                  stopSpeech();
+                  setSelectedPartId(null);
+                  setExplodeAmount(0);
+                  setActiveOrgan(org.id);
+                }}
+                className={`flex items-center gap-1.5 rounded-xl ${
+                  boardMode ? 'px-3.5 py-2 text-xs' : 'px-2.5 py-1.5 text-[11px]'
+                } font-bold transition ${
+                  active
+                    ? 'bg-cyan-500 text-slate-950 shadow-md shadow-cyan-500/30'
+                    : 'hover:bg-slate-800/40'
+                }`}
+              >
+                <span>{org.emoji}</span>
+                <span className="hidden sm:inline">{label}</span>
+              </button>
+            );
+          })}
         </div>
       )}
 

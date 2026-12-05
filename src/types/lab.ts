@@ -4,6 +4,8 @@ export type HandControlMode = 'single' | 'dual';
 
 export type LabType = 'heart' | 'math' | 'atom' | 'solar';
 
+export type AnatomyOrganId = 'heart' | 'brain' | 'lungs' | 'eye' | 'skeleton';
+
 export type HeartClinicalMode = 'normal' | 'sport' | 'sleep' | 'arrhythmia';
 
 export type AppLanguage = 'uz' | 'en' | 'ru';
@@ -44,7 +46,7 @@ export interface PartInfo {
   nameEn: string;
   nameRu: string;
   nameLatin: string;
-  category: 'chamber' | 'vessel' | 'coronary';
+  category: 'chamber' | 'vessel' | 'coronary' | 'brain' | 'lungs' | 'eye' | 'skeleton';
   colorHex: string;
   summaryUz: string;
   summaryEn: string;
