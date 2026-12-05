@@ -1,10 +1,18 @@
-import { X } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { getAnatomyPart } from '../data/anatomyOrgans';
+import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { getAnatomyPart, getOrganMeta } from '../data/anatomyOrgans';
 import type { AnatomyOrganId, AppLanguage, HandState, ThemeMode } from '../types/lab';
-import { applyStudioEnvironment, configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
+import {
+  applyStudioEnvironment,
+  configureSmartboardControls,
+  createAdaptiveQuality,
+  disposeObject3D,
+  zoomCameraRadial,
+} from '../utils/sceneInteraction';
 
 interface AnatomySceneProps {
   organId: Exclude<AnatomyOrganId, 'heart'>;
@@ -32,19 +40,80 @@ interface PartMeshEntry {
   mat: THREE.MeshStandardMaterial;
 }
 
-function addOrganicNoise(geo: THREE.BufferGeometry, amp = 0.06, freq = 6.5) {
-  const pos = geo.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i);
-    const y = pos.getY(i);
-    const z = pos.getZ(i);
-    const n =
-      Math.sin(x * freq) * Math.cos(y * freq) * Math.sin(z * freq) +
-      0.5 * Math.sin(x * freq * 2.1 + y * 3.1);
-    const scale = 1 + n * amp;
-    pos.setXYZ(i, x * scale, y * scale, z * scale);
+function mapMeshToPartId(
+  organId: Exclude<AnatomyOrganId, 'heart'>,
+  rawName: string,
+  localCenter: THREE.Vector3,
+  idx: number
+): string {
+  const n = rawName.toLowerCase();
+
+  if (organId === 'brain') {
+    if (n.includes('cerebell')) return 'cerebellum';
+    if (n.includes('stem') || n.includes('pons') || n.includes('medulla') || n.includes('midbrain') || n.includes('spinal')) return 'brainstem';
+    if (n.includes('occipital')) return 'occipital-lobe';
+    if (n.includes('temporal')) return 'temporal-lobe';
+    if (n.includes('parietal')) return 'parietal-lobe';
+    if (n.includes('frontal')) return 'frontal-lobe';
+    // Spatial fallback for unnamed/artery sub-meshes
+    if (localCenter.y < -0.35 && localCenter.z < 0) return 'cerebellum';
+    if (localCenter.y < -0.4) return 'brainstem';
+    if (localCenter.z > 0.2) return 'frontal-lobe';
+    if (localCenter.z < -0.25) return 'occipital-lobe';
+    if (Math.abs(localCenter.x) > 0.35 && localCenter.y < 0.2) return 'temporal-lobe';
+    return 'parietal-lobe';
   }
-  geo.computeVertexNormals();
+
+  if (organId === 'lungs') {
+    if (n.includes('trach')) return 'trachea';
+    if (n.includes('bronch')) return 'bronchi';
+    if (n.includes('diaph')) return 'diaphragm';
+    if (n.includes('part01') || n.includes('right')) return 'right-lung';
+    if (n.includes('part02') || n.includes('left')) return 'left-lung';
+    return idx % 2 === 0 ? 'right-lung' : 'left-lung';
+  }
+
+  if (organId === 'eye') {
+    if (n.includes('cornea')) return 'cornea';
+    if (n.includes('iris') || n.includes('ciliary')) return 'iris';
+    if (n.includes('pupil')) return 'pupil';
+    if (n.includes('lens')) return 'lens';
+    if (n.includes('optic')) return 'optic-nerve';
+    if (n.includes('retina') || n.includes('fovea') || n.includes('macula') || n.includes('sclera') || n.includes('choroid')) return 'retina';
+    return localCenter.z > 0.2 ? 'cornea' : 'retina';
+  }
+
+  // Skeleton
+  if (
+    n.includes('skull') || n.includes('crani') || n.includes('frontal') || n.includes('parietal') ||
+    n.includes('occipital') || n.includes('temporal') || n.includes('mandible') || n.includes('maxilla') ||
+    n.includes('nasal') || n.includes('zygomatic') || n.includes('sphenoid') || n.includes('ethmoid') ||
+    n.includes('hyoid') || n.includes('lacrimal') || n.includes('palatine') || n.includes('vomer')
+  ) {
+    return 'skull';
+  }
+  if (n.includes('rib') || n.includes('sternum') || n.includes('costal') || n.includes('thorax')) {
+    return 'ribcage';
+  }
+  if (n.includes('pelvis') || n.includes('ilium') || n.includes('ischium') || n.includes('pubis') || n.includes('sacrum') || n.includes('coccyx') || n.includes('hip')) {
+    return 'pelvis';
+  }
+  if (n.includes('vertebr') || n.includes('atlas') || n.includes('axis') || n.includes('spine') || n.includes('cervical') || n.includes('lumbar') || n.includes('thoracic')) {
+    return 'spine';
+  }
+  if (
+    n.includes('humerus') || n.includes('radius') || n.includes('ulna') || n.includes('clavicle') ||
+    n.includes('scapula') || n.includes('carpal') || n.includes('metacarpal') || n.includes('hand')
+  ) {
+    return 'upper-limbs';
+  }
+  if (
+    n.includes('femur') || n.includes('tibia') || n.includes('fibula') || n.includes('patella') ||
+    n.includes('tarsal') || n.includes('metatarsal') || n.includes('calcaneus') || n.includes('talus') || n.includes('foot')
+  ) {
+    return 'lower-limbs';
+  }
+  return localCenter.y > 0.7 ? 'skull' : localCenter.y > 0 ? 'upper-limbs' : 'lower-limbs';
 }
 
 export const AnatomyScene: React.FC<AnatomySceneProps> = ({
@@ -65,6 +134,10 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
   const rootRef = useRef<THREE.Group | null>(null);
   const calloutRef = useRef<HTMLDivElement | null>(null);
   const laserRef = useRef<HTMLDivElement | null>(null);
+
+  const [modelLoading, setModelLoading] = useState(true);
+  const [loadProgress, setLoadProgress] = useState(0);
+  const [modelError, setModelError] = useState<string | null>(null);
   const [hoverInfo, setHoverInfo] = useState<{ id: string; x: number; y: number } | null>(null);
 
   const handRef = handStateRef;
@@ -85,6 +158,10 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
     const container = containerRef.current;
     if (!container) return;
 
+    setModelLoading(true);
+    setLoadProgress(0);
+    setModelError(null);
+
     const scene = new THREE.Scene();
     const camera = new THREE.PerspectiveCamera(
       45,
@@ -102,26 +179,27 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
     renderer.setSize(container.clientWidth, container.clientHeight);
     const tickQuality = createAdaptiveQuality(renderer, 1.5);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.05;
+    renderer.toneMappingExposure = 1.0;
     container.appendChild(renderer.domElement);
-    const disposeEnv = applyStudioEnvironment(scene, renderer);
+    const disposeEnv = applyStudioEnvironment(scene, renderer, 0.38);
 
     const controls = new OrbitControls(camera, renderer.domElement);
     configureSmartboardControls(controls);
-    controls.minDistance = 2.0;
-    controls.maxDistance = 8.5;
+    controls.minDistance = 1.8;
+    controls.maxDistance = 9.0;
     controlsRef.current = controls;
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.95));
-    const keyLight = new THREE.DirectionalLight(0xfff1f2, 2.2);
+    // 360-degree balanced medical studio lighting
+    scene.add(new THREE.AmbientLight(0xf1f5f9, 0.72));
+    const keyLight = new THREE.DirectionalLight(0xfff5f5, 2.0);
     keyLight.position.set(4, 5, 5);
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.5);
-    rimLight.position.set(-4, -2, -4);
-    scene.add(rimLight);
-    const fillLight = new THREE.PointLight(0xfef3c7, 1.0, 14);
-    fillLight.position.set(0, -3, 3);
+    const fillLight = new THREE.DirectionalLight(0xfff1f2, 1.35);
+    fillLight.position.set(-5, 1, 3);
     scene.add(fillLight);
+    const backFillLight = new THREE.DirectionalLight(0xfff1f2, 1.25);
+    backFillLight.position.set(4, 2, -5);
+    scene.add(backFillLight);
 
     const root = new THREE.Group();
     root.rotation.set(0.08, -0.22, 0);
@@ -131,255 +209,99 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
     const entries: PartMeshEntry[] = [];
     const clickable: THREE.Mesh[] = [];
     const partAnchors = new Map<string, THREE.Object3D>();
+    const _targetPos = new THREE.Vector3();
 
-    // Helper to register a part mesh
-    const registerPart = (
-      mesh: THREE.Mesh,
-      partId: string,
-      explodeDir: THREE.Vector3,
-      mat: THREE.MeshStandardMaterial
-    ) => {
-      mesh.userData.partId = partId;
-      root.add(mesh);
-      clickable.push(mesh);
-      if (!partAnchors.has(partId)) partAnchors.set(partId, mesh);
-      entries.push({
-        mesh,
-        partId,
-        basePos: mesh.position.clone(),
-        explodeDir,
-        baseColor: mat.color.clone(),
-        baseEmissive: mat.emissive.clone(),
-        baseOpacity: mat.opacity,
-        baseTransparent: mat.transparent,
-        mat,
-      });
-    };
+    const base = import.meta.env.BASE_URL || '/';
+    const dracoLoader = new DRACOLoader();
+    dracoLoader.setDecoderPath(`${base}draco/`);
+    const loader = new GLTFLoader();
+    loader.setDRACOLoader(dracoLoader);
 
-    const makeMat = (
-      hex: number,
-      roughness = 0.42,
-      metalness = 0.08,
-      opacity = 1
-    ) =>
-      new THREE.MeshStandardMaterial({
-        color: hex,
-        roughness,
-        metalness,
-        opacity,
-        transparent: opacity < 1,
-      });
+    let disposed = false;
 
-    // Build selected organ
-    let animLungLeft: THREE.Mesh | null = null;
-    let animLungRight: THREE.Mesh | null = null;
-    let animDiaphragm: THREE.Mesh | null = null;
-    let animPupil: THREE.Mesh | null = null;
+    loader.load(
+      `${base}models/${organId}.glb`,
+      (gltf) => {
+        if (disposed) {
+          disposeObject3D(gltf.scene);
+          return;
+        }
+        const model = gltf.scene;
+        const box = new THREE.Box3().setFromObject(model);
+        const size = new THREE.Vector3();
+        const center = new THREE.Vector3();
+        box.getSize(size);
+        box.getCenter(center);
 
-    if (organId === 'brain') {
-      // Frontal lobe (front pink)
-      const frontalGeo = new THREE.SphereGeometry(0.76, 36, 28);
-      frontalGeo.scale(1.05, 0.92, 0.95);
-      addOrganicNoise(frontalGeo, 0.055, 7.5);
-      const frontal = new THREE.Mesh(frontalGeo, makeMat(0xf472b6, 0.48));
-      frontal.position.set(0, 0.25, 0.48);
-      registerPart(frontal, 'frontal-lobe', new THREE.Vector3(0, 0.35, 0.85), frontal.material as THREE.MeshStandardMaterial);
+        const maxDim = Math.max(size.x, size.y, size.z) || 1;
+        const scale = 2.85 / maxDim;
 
-      // Parietal lobe (top sky)
-      const parietalGeo = new THREE.SphereGeometry(0.74, 36, 28);
-      parietalGeo.scale(1.12, 0.78, 0.92);
-      addOrganicNoise(parietalGeo, 0.055, 7.5);
-      const parietal = new THREE.Mesh(parietalGeo, makeMat(0x38bdf8, 0.48));
-      parietal.position.set(0, 0.56, -0.15);
-      registerPart(parietal, 'parietal-lobe', new THREE.Vector3(0, 0.9, -0.2), parietal.material as THREE.MeshStandardMaterial);
+        const wrapper = new THREE.Group();
+        wrapper.scale.setScalar(scale);
+        wrapper.position.set(-center.x * scale, -center.y * scale, -center.z * scale);
+        wrapper.add(model);
+        root.add(wrapper);
 
-      // Temporal lobes (left & right violet)
-      [-1, 1].forEach((side) => {
-        const tempGeo = new THREE.SphereGeometry(0.48, 28, 22);
-        tempGeo.scale(0.62, 0.72, 1.25);
-        addOrganicNoise(tempGeo, 0.05, 8.0);
-        const temp = new THREE.Mesh(tempGeo, makeMat(0xa78bfa, 0.48));
-        temp.position.set(side * 0.72, -0.05, 0.08);
-        registerPart(temp, 'temporal-lobe', new THREE.Vector3(side * 0.95, -0.1, 0.1), temp.material as THREE.MeshStandardMaterial);
-      });
+        const meshBox = new THREE.Box3();
+        const meshCenter = new THREE.Vector3();
+        let meshIdx = 0;
 
-      // Occipital lobe (back emerald)
-      const occGeo = new THREE.SphereGeometry(0.62, 30, 24);
-      occGeo.scale(1.0, 0.85, 0.78);
-      addOrganicNoise(occGeo, 0.055, 7.5);
-      const occ = new THREE.Mesh(occGeo, makeMat(0x34d399, 0.48));
-      occ.position.set(0, 0.12, -0.78);
-      registerPart(occ, 'occipital-lobe', new THREE.Vector3(0, 0.15, -0.95), occ.material as THREE.MeshStandardMaterial);
+        model.traverse((obj) => {
+          if ((obj as THREE.Mesh).isMesh) {
+            const mesh = obj as THREE.Mesh;
+            meshBox.setFromObject(mesh);
+            meshBox.getCenter(meshCenter);
+            const relCenter = meshCenter.clone().sub(center).multiplyScalar(scale);
 
-      // Cerebellum (lower back amber)
-      const cereGeo = new THREE.SphereGeometry(0.46, 28, 22);
-      cereGeo.scale(1.25, 0.72, 0.82);
-      addOrganicNoise(cereGeo, 0.035, 13.0);
-      const cere = new THREE.Mesh(cereGeo, makeMat(0xfbbf24, 0.45));
-      cere.position.set(0, -0.52, -0.45);
-      registerPart(cere, 'cerebellum', new THREE.Vector3(0, -0.6, -0.75), cere.material as THREE.MeshStandardMaterial);
+            const partId = mapMeshToPartId(organId, mesh.name || mesh.parent?.name || '', relCenter, meshIdx++);
+            mesh.userData.partId = partId;
+            clickable.push(mesh);
+            if (!partAnchors.has(partId)) partAnchors.set(partId, mesh);
 
-      // Brainstem (rose)
-      const stemGeo = new THREE.CylinderGeometry(0.18, 0.13, 0.88, 24);
-      const stem = new THREE.Mesh(stemGeo, makeMat(0xfb7185, 0.4));
-      stem.position.set(0, -0.78, -0.05);
-      stem.rotation.x = 0.22;
-      registerPart(stem, 'brainstem', new THREE.Vector3(0, -0.95, 0.1), stem.material as THREE.MeshStandardMaterial);
-    } else if (organId === 'lungs') {
-      // Trachea with rings
-      const trachGeo = new THREE.CylinderGeometry(0.14, 0.14, 1.15, 24);
-      const trachea = new THREE.Mesh(trachGeo, makeMat(0x60a5fa, 0.38));
-      trachea.position.set(0, 0.92, 0);
-      for (let r = -4; r <= 4; r++) {
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.145, 0.018, 8, 24),
-          makeMat(0x93c5fd, 0.35)
-        );
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = r * 0.11;
-        trachea.add(ring);
+            // Clone material per mesh so individual highlight/X-Ray works cleanly
+            const origMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+            let stdMat: THREE.MeshStandardMaterial;
+            if (origMat && 'isMeshStandardMaterial' in origMat) {
+              stdMat = (origMat as THREE.MeshStandardMaterial).clone();
+            } else {
+              stdMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.45 });
+            }
+            stdMat.roughness = Math.min(stdMat.roughness ?? 0.5, 0.48);
+            mesh.material = stdMat;
+
+            const dir = relCenter.length() > 0.05
+              ? relCenter.clone().normalize()
+              : new THREE.Vector3((meshIdx % 3) - 1, 0.3, 0.5).normalize();
+
+            entries.push({
+              mesh,
+              partId,
+              basePos: mesh.position.clone(),
+              explodeDir: dir.multiplyScalar(0.35 / scale),
+              baseColor: stdMat.color.clone(),
+              baseEmissive: stdMat.emissive ? stdMat.emissive.clone() : new THREE.Color(0x000000),
+              baseOpacity: stdMat.opacity ?? 1,
+              baseTransparent: stdMat.transparent ?? false,
+              mat: stdMat,
+            });
+          }
+        });
+
+        setModelLoading(false);
+      },
+      (xhr) => {
+        if (xhr.total > 0) {
+          setLoadProgress(Math.min(99, Math.round((xhr.loaded / xhr.total) * 100)));
+        }
+      },
+      (err) => {
+        console.error(`Failed to load ${organId}.glb:`, err);
+        if (!disposed) {
+          setModelError(`${getOrganMeta(organId).labelUz} 3D modelini yuklab bo‘lmadi`);
+          setModelLoading(false);
+        }
       }
-      registerPart(trachea, 'trachea', new THREE.Vector3(0, 0.85, 0), trachea.material as THREE.MeshStandardMaterial);
-
-      // Bronchi (Y-junction)
-      const bronchusGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.75, 18);
-      [-1, 1].forEach((side) => {
-        const br = new THREE.Mesh(bronchusGeo, makeMat(0x38bdf8, 0.4));
-        br.position.set(side * 0.26, 0.28, 0);
-        br.rotation.z = side * 0.82;
-        registerPart(br, 'bronchi', new THREE.Vector3(side * 0.35, 0.35, 0.3), br.material as THREE.MeshStandardMaterial);
-      });
-
-      // Right lung (larger, viewer's left)
-      const rLungGeo = new THREE.SphereGeometry(0.75, 32, 24);
-      rLungGeo.scale(0.76, 1.38, 0.72);
-      const rLung = new THREE.Mesh(rLungGeo, makeMat(0xfb7185, 0.55));
-      rLung.position.set(-0.68, -0.08, 0);
-      rLung.rotation.z = -0.1;
-      animLungRight = rLung;
-      registerPart(rLung, 'right-lung', new THREE.Vector3(-0.95, 0, 0), rLung.material as THREE.MeshStandardMaterial);
-
-      // Left lung (slightly narrower)
-      const lLungGeo = new THREE.SphereGeometry(0.7, 32, 24);
-      lLungGeo.scale(0.72, 1.32, 0.7);
-      const lLung = new THREE.Mesh(lLungGeo, makeMat(0xf43f5e, 0.55));
-      lLung.position.set(0.68, -0.06, 0);
-      lLung.rotation.z = 0.1;
-      animLungLeft = lLung;
-      registerPart(lLung, 'left-lung', new THREE.Vector3(0.95, 0, 0), lLung.material as THREE.MeshStandardMaterial);
-
-      // Diaphragm dome
-      const diaGeo = new THREE.SphereGeometry(1.18, 32, 18, 0, Math.PI * 2, 0, Math.PI * 0.42);
-      diaGeo.scale(1.08, 0.42, 0.68);
-      const diaphragm = new THREE.Mesh(diaGeo, makeMat(0xf59e0b, 0.5));
-      diaphragm.position.set(0, -1.08, 0);
-      animDiaphragm = diaphragm;
-      registerPart(diaphragm, 'diaphragm', new THREE.Vector3(0, -0.9, 0), diaphragm.material as THREE.MeshStandardMaterial);
-    } else if (organId === 'eye') {
-      // Retina / Sclera outer globe (open front)
-      const retinaGeo = new THREE.SphereGeometry(1.05, 36, 28, 0, Math.PI * 2, 0.55, Math.PI - 0.55);
-      const retinaMat = makeMat(0xfb923c, 0.45);
-      retinaMat.side = THREE.DoubleSide;
-      const retina = new THREE.Mesh(retinaGeo, retinaMat);
-      retina.rotation.x = Math.PI / 2;
-      registerPart(retina, 'retina', new THREE.Vector3(0, 0, -0.6), retinaMat);
-
-      // Cornea (clear front dome)
-      const corneaGeo = new THREE.SphereGeometry(0.62, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.46);
-      const corneaMat = makeMat(0x38bdf8, 0.12, 0.1, 0.42);
-      const cornea = new THREE.Mesh(corneaGeo, corneaMat);
-      cornea.rotation.x = Math.PI / 2;
-      cornea.position.set(0, 0, 0.82);
-      registerPart(cornea, 'cornea', new THREE.Vector3(0, 0, 1.15), corneaMat);
-
-      // Iris (colored ring)
-      const irisGeo = new THREE.RingGeometry(0.22, 0.48, 36);
-      const irisMat = makeMat(0x0ea5e9, 0.35);
-      irisMat.side = THREE.DoubleSide;
-      const iris = new THREE.Mesh(irisGeo, irisMat);
-      iris.position.set(0, 0, 0.88);
-      registerPart(iris, 'iris', new THREE.Vector3(0, 0.2, 0.85), irisMat);
-
-      // Pupil (center dark disc)
-      const pupilGeo = new THREE.CircleGeometry(0.22, 32);
-      const pupilMat = makeMat(0x0f172a, 0.2);
-      pupilMat.side = THREE.DoubleSide;
-      const pupil = new THREE.Mesh(pupilGeo, pupilMat);
-      pupil.position.set(0, 0, 0.89);
-      animPupil = pupil;
-      registerPart(pupil, 'pupil', new THREE.Vector3(0, -0.2, 0.85), pupilMat);
-
-      // Crystalline Lens
-      const lensGeo = new THREE.SphereGeometry(0.38, 28, 22);
-      lensGeo.scale(1, 1, 0.48);
-      const lensMat = makeMat(0xa5f3fc, 0.15, 0.05, 0.72);
-      const lens = new THREE.Mesh(lensGeo, lensMat);
-      lens.position.set(0, 0, 0.54);
-      registerPart(lens, 'lens', new THREE.Vector3(0, 0, 0.55), lensMat);
-
-      // Optic Nerve (back cable)
-      const nerveGeo = new THREE.CylinderGeometry(0.17, 0.2, 1.05, 22);
-      const nerve = new THREE.Mesh(nerveGeo, makeMat(0xfacc15, 0.45));
-      nerve.rotation.x = Math.PI / 2;
-      nerve.position.set(0.12, -0.08, -1.35);
-      registerPart(nerve, 'optic-nerve', new THREE.Vector3(0, 0, -1.05), nerve.material as THREE.MeshStandardMaterial);
-    } else if (organId === 'skeleton') {
-      // Skull
-      const skullGeo = new THREE.SphereGeometry(0.32, 24, 20);
-      skullGeo.scale(0.88, 1.08, 0.96);
-      const skull = new THREE.Mesh(skullGeo, makeMat(0xe2e8f0, 0.45));
-      skull.position.set(0, 1.25, 0);
-      registerPart(skull, 'skull', new THREE.Vector3(0, 0.85, 0), skull.material as THREE.MeshStandardMaterial);
-
-      // Spine
-      const spineGeo = new THREE.CylinderGeometry(0.08, 0.1, 1.35, 18);
-      const spine = new THREE.Mesh(spineGeo, makeMat(0xcbd5e1, 0.5));
-      spine.position.set(0, 0.35, -0.06);
-      registerPart(spine, 'spine', new THREE.Vector3(0, 0, -0.75), spine.material as THREE.MeshStandardMaterial);
-
-      // Ribcage (stacked rings)
-      const ribGroup = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.34, 0.28, 0.68, 18, 1, true),
-        makeMat(0x94a3b8, 0.45, 0.1, 0.35)
-      );
-      ribGroup.scale.set(1.15, 1, 0.72);
-      ribGroup.position.set(0, 0.62, 0.02);
-      for (let i = -2; i <= 2; i++) {
-        const rib = new THREE.Mesh(
-          new THREE.TorusGeometry(0.32 - Math.abs(i) * 0.02, 0.022, 8, 24),
-          makeMat(0xe2e8f0, 0.4)
-        );
-        rib.rotation.x = Math.PI / 2;
-        rib.position.y = i * 0.12;
-        ribGroup.add(rib);
-      }
-      registerPart(ribGroup, 'ribcage', new THREE.Vector3(0, 0.2, 0.8), ribGroup.material as THREE.MeshStandardMaterial);
-
-      // Pelvis
-      const pelvisGeo = new THREE.TorusGeometry(0.28, 0.09, 14, 24);
-      pelvisGeo.scale(1.2, 0.65, 0.75);
-      const pelvis = new THREE.Mesh(pelvisGeo, makeMat(0xcbd5e1, 0.45));
-      pelvis.position.set(0, -0.22, 0);
-      registerPart(pelvis, 'pelvis', new THREE.Vector3(0, -0.25, 0.6), pelvis.material as THREE.MeshStandardMaterial);
-
-      // Upper limbs (left & right)
-      [-1, 1].forEach((side) => {
-        const armGeo = new THREE.CylinderGeometry(0.055, 0.045, 1.05, 14);
-        const arm = new THREE.Mesh(armGeo, makeMat(0xf1f5f9, 0.45));
-        arm.position.set(side * 0.56, 0.38, 0);
-        arm.rotation.z = side * 0.18;
-        registerPart(arm, 'upper-limbs', new THREE.Vector3(side * 0.9, 0.1, 0), arm.material as THREE.MeshStandardMaterial);
-      });
-
-      // Lower limbs (left & right)
-      [-1, 1].forEach((side) => {
-        const legGeo = new THREE.CylinderGeometry(0.075, 0.055, 1.25, 16);
-        const leg = new THREE.Mesh(legGeo, makeMat(0xe2e8f0, 0.45));
-        leg.position.set(side * 0.22, -0.96, 0);
-        leg.rotation.z = side * -0.04;
-        registerPart(leg, 'lower-limbs', new THREE.Vector3(side * 0.45, -0.75, 0), leg.material as THREE.MeshStandardMaterial);
-      });
-    }
+    );
 
     // Tap vs Drag raycasting
     const raycaster = new THREE.Raycaster();
@@ -457,23 +379,14 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
       animId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
 
-      // Living organic animations
-      if (organId === 'lungs' && animLungLeft && animLungRight && animDiaphragm) {
-        const breath = Math.sin(elapsed * 1.45) * 0.055;
-        animLungLeft.scale.set(1 + breath, 1 + breath * 0.7, 1 + breath);
-        animLungRight.scale.set(1 + breath, 1 + breath * 0.7, 1 + breath);
-        animDiaphragm.position.y = -1.08 - breath * 1.3;
-      } else if (organId === 'eye' && animPupil) {
-        const dilate = 1 + Math.sin(elapsed * 1.1) * 0.14;
-        animPupil.scale.set(dilate, dilate, 1);
-      }
-
       // Explode interpolation
       const targetExplode = Math.min(1, explodeRef.current + handExplodeOffset);
       currentExplode += (targetExplode - currentExplode) * 0.1;
-      for (const item of entries) {
-        if (organId === 'lungs' && item.mesh === animDiaphragm) continue;
-        item.mesh.position.copy(item.basePos).addScaledVector(item.explodeDir, currentExplode * 0.85);
+      if (entries.length > 0) {
+        for (const item of entries) {
+          _targetPos.copy(item.basePos).addScaledVector(item.explodeDir, currentExplode);
+          item.mesh.position.copy(_targetPos);
+        }
       }
 
       // X-Ray & Highlight materials
@@ -489,7 +402,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
           item.mat.emissive.setHex(isSel ? 0x22d3ee : 0x0284c7);
           item.mat.emissiveIntensity = isSel ? 0.9 : 0.35;
           item.mat.transparent = true;
-          item.mat.opacity = isSel ? 0.85 : 0.34;
+          item.mat.opacity = isSel ? 0.85 : 0.32;
           item.mat.depthWrite = false;
         } else {
           item.mat.color.copy(item.baseColor);
@@ -524,7 +437,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
         if (hand.twoHandBothPinched) {
           if (wasTwoPinching) {
             const dDist = hand.twoHandDistance - prevTwoDist;
-            zoomCameraRadial(camera, controls, -dDist * 8.5, 2.0, 8.5);
+            zoomCameraRadial(camera, controls, -dDist * 8.5, 1.8, 9.0);
           }
           prevTwoDist = hand.twoHandDistance;
           wasTwoPinching = true;
@@ -545,7 +458,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
           } else if (hand.gesture === 'ZOOM') {
             if (wasZooming) {
               const dy = hand.y - prevZoomY;
-              zoomCameraRadial(camera, controls, dy * 8.0, 2.0, 8.5);
+              zoomCameraRadial(camera, controls, dy * 8.0, 1.8, 9.0);
             }
             prevZoomY = hand.y;
             wasZooming = true;
@@ -628,12 +541,14 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
     animate();
 
     return () => {
+      disposed = true;
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       controls.dispose();
+      dracoLoader.dispose();
       disposeEnv();
       disposeObject3D(scene);
       renderer.dispose();
@@ -718,6 +633,21 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
           </div>
           <p className="mt-2 text-xs leading-relaxed opacity-85">{partSummary}</p>
           <p className="mt-2 text-[11px] text-amber-400">💡 {partFact}</p>
+        </div>
+      )}
+
+      {modelLoading && (
+        <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center gap-3 bg-slate-950/70 backdrop-blur-sm">
+          <Loader2 className="h-8 w-8 animate-spin text-cyan-400" />
+          <span className="text-sm font-medium text-cyan-200">
+            Fotorealistik 3D {getOrganMeta(organId).labelUz} yuklanmoqda...{loadProgress > 0 ? ` ${loadProgress}%` : ''}
+          </span>
+        </div>
+      )}
+
+      {modelError && (
+        <div className="pointer-events-none absolute inset-0 z-30 flex items-center justify-center bg-slate-950/80 text-sm text-rose-400">
+          {modelError}
         </div>
       )}
 

@@ -1,5 +1,5 @@
 const CACHE_NAME = 'visolab-assets-v1';
-const CACHE_PREFIXES = ['/models/', '/wasm/', '/audio/'];
+const CACHE_PREFIXES = ['/models/', '/wasm/', '/audio/', '/draco/'];
 
 self.addEventListener('install', () => {
   self.skipWaiting();
