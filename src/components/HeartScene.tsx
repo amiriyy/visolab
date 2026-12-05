@@ -130,9 +130,9 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     const tickQuality = createAdaptiveQuality(renderer, 1.5);
     renderer.localClippingEnabled = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.92;
+    renderer.toneMappingExposure = 1.0;
     container.appendChild(renderer.domElement);
-    const disposeEnv = applyStudioEnvironment(scene, renderer, 0.22);
+    const disposeEnv = applyStudioEnvironment(scene, renderer, 0.36);
     const slicePlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.5);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -141,16 +141,20 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     controls.maxDistance = 8.5;
     controlsRef.current = controls;
 
-    // Photorealistic Medical Studio Lighting
-    scene.add(new THREE.AmbientLight(0xf1f5f9, 0.45));
+    // Photorealistic Medical Studio Lighting (360-degree balanced)
+    scene.add(new THREE.AmbientLight(0xf1f5f9, 0.72));
 
-    const keyLight = new THREE.DirectionalLight(0xfff5f5, 2.0);
+    const keyLight = new THREE.DirectionalLight(0xfff5f5, 2.1);
     keyLight.position.set(4, 5, 5);
     scene.add(keyLight);
 
-    const fillLight = new THREE.DirectionalLight(0xbae6fd, 1.25);
+    const fillLight = new THREE.DirectionalLight(0xfff1f2, 1.35);
     fillLight.position.set(-5, 1, 3);
     scene.add(fillLight);
+
+    const backFillLight = new THREE.DirectionalLight(0xfff1f2, 1.25);
+    backFillLight.position.set(4, 2, -5);
+    scene.add(backFillLight);
 
     const rimLight = new THREE.DirectionalLight(0x38bdf8, 1.8);
     rimLight.position.set(-3, 4, -5);
