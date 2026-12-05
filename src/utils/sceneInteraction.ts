@@ -8,13 +8,14 @@ import type { HandState } from '../types/lab';
  */
 export function applyStudioEnvironment(
   scene: THREE.Scene,
-  renderer: THREE.WebGLRenderer
+  renderer: THREE.WebGLRenderer,
+  intensity = 0.28
 ): () => void {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const room = new RoomEnvironment();
   const envRT = pmrem.fromScene(room, 0.04);
   scene.environment = envRT.texture;
-  scene.environmentIntensity = 0.75;
+  scene.environmentIntensity = intensity;
   room.dispose();
   pmrem.dispose();
   return () => {

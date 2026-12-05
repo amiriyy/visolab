@@ -130,9 +130,9 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     const tickQuality = createAdaptiveQuality(renderer, 1.5);
     renderer.localClippingEnabled = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.toneMappingExposure = 0.92;
     container.appendChild(renderer.domElement);
-    const disposeEnv = applyStudioEnvironment(scene, renderer);
+    const disposeEnv = applyStudioEnvironment(scene, renderer, 0.22);
     const slicePlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 1.5);
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -142,9 +142,9 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     controlsRef.current = controls;
 
     // Photorealistic Medical Studio Lighting
-    scene.add(new THREE.AmbientLight(0xf1f5f9, 1.05));
+    scene.add(new THREE.AmbientLight(0xf1f5f9, 0.45));
 
-    const keyLight = new THREE.DirectionalLight(0xfff5f5, 2.8);
+    const keyLight = new THREE.DirectionalLight(0xfff5f5, 2.0);
     keyLight.position.set(4, 5, 5);
     scene.add(keyLight);
 
