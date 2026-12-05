@@ -4,11 +4,11 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { getAnatomyPart } from '../data/anatomyOrgans';
 import type { AnatomyOrganId, AppLanguage, HandState, ThemeMode } from '../types/lab';
-import { configureSmartboardControls, createAdaptiveQuality } from '../utils/sceneInteraction';
+import { configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
 
 interface AnatomySceneProps {
   organId: Exclude<AnatomyOrganId, 'heart'>;
-  handState: HandState;
+  handStateRef: React.RefObject<HandState>;
   xrayMode: boolean;
   explodeAmount: number;
   selectedPartId: string | null;
@@ -49,7 +49,7 @@ function addOrganicNoise(geo: THREE.BufferGeometry, amp = 0.06, freq = 6.5) {
 
 export const AnatomyScene: React.FC<AnatomySceneProps> = ({
   organId,
-  handState,
+  handStateRef,
   xrayMode,
   explodeAmount,
   selectedPartId,
@@ -64,10 +64,10 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
   const controlsRef = useRef<OrbitControls | null>(null);
   const rootRef = useRef<THREE.Group | null>(null);
   const calloutRef = useRef<HTMLDivElement | null>(null);
+  const laserRef = useRef<HTMLDivElement | null>(null);
   const [hoverInfo, setHoverInfo] = useState<{ id: string; x: number; y: number } | null>(null);
 
-  const handRef = useRef(handState);
-  handRef.current = handState;
+  const handRef = handStateRef;
   const xrayRef = useRef(xrayMode);
   xrayRef.current = xrayMode;
   const explodeRef = useRef(explodeAmount);
@@ -449,6 +449,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
     let pointDwell = 0;
     let wasPointing = false;
     let currentExplode = 0;
+    let prevXray = xrayRef.current;
     const projVec = new THREE.Vector3();
 
     const animate = () => {
@@ -476,6 +477,8 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
 
       // X-Ray & Highlight materials
       const isXray = xrayRef.current;
+      const xrayChanged = isXray !== prevXray;
+      prevXray = isXray;
       const selId = selectedRef.current;
       for (const item of entries) {
         const isSel = item.partId === selId;
@@ -503,15 +506,24 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
             item.mat.emissiveIntensity = 0;
           }
         }
+        if (xrayChanged) item.mat.needsUpdate = true;
       }
 
       // Hand gesture control
       const hand = handRef.current;
+      if (laserRef.current) {
+        if (hand.detected && hand.gesture === 'POINT') {
+          laserRef.current.style.opacity = '1';
+          laserRef.current.style.transform = `translate3d(${hand.pointerX * window.innerWidth}px, ${hand.pointerY * window.innerHeight}px, 0) translate(-50%, -50%)`;
+        } else {
+          laserRef.current.style.opacity = '0';
+        }
+      }
       if (hand.detected) {
         if (hand.twoHandBothPinched) {
           if (wasTwoPinching) {
             const dDist = hand.twoHandDistance - prevTwoDist;
-            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 8.5, 2.0, 8.0);
+            zoomCameraRadial(camera, controls, -dDist * 8.5, 2.0, 8.5);
           }
           prevTwoDist = hand.twoHandDistance;
           wasTwoPinching = true;
@@ -532,7 +544,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
           } else if (hand.gesture === 'ZOOM') {
             if (wasZooming) {
               const dy = hand.y - prevZoomY;
-              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 8.0, 2.0, 8.0);
+              zoomCameraRadial(camera, controls, dy * 8.0, 2.0, 8.5);
             }
             prevZoomY = hand.y;
             wasZooming = true;
@@ -621,6 +633,7 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       controls.dispose();
+      disposeObject3D(scene);
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
@@ -706,12 +719,11 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
         </div>
       )}
 
-      {handState.detected && handState.gesture === 'POINT' && (
-        <div
-          className="pointer-events-none fixed z-30 h-5 w-5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-cyan-300 bg-cyan-400/30 shadow-[0_0_16px_rgba(34,211,238,0.9)]"
-          style={{ left: `${handState.pointerX * 100}%`, top: `${handState.pointerY * 100}%` }}
-        />
-      )}
+      <div
+        ref={laserRef}
+        style={{ opacity: 0 }}
+        className="pointer-events-none fixed left-0 top-0 z-30 h-5 w-5 rounded-full border-2 border-cyan-300 bg-cyan-400/30 shadow-[0_0_16px_rgba(34,211,238,0.9)] transition-opacity duration-150"
+      />
     </div>
   );
 };

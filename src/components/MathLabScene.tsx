@@ -1,18 +1,18 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { configureSmartboardControls, createAdaptiveQuality } from '../utils/sceneInteraction';
+import { configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
 import type { HandState } from '../types/lab';
 import { compileMathFormula, type CompiledMathFn } from '../utils/mathEval';
 
 export type MathPresetId = 'wave' | 'ripple' | 'saddle' | 'paraboloid' | 'custom';
 
 interface MathLabSceneProps {
-  handState: HandState;
+  handStateRef: React.RefObject<HandState>;
   preset: MathPresetId;
   customFormula: string;
   amplitude: number;
-  onAmplitudeChange: (val: number) => void;
+  onAmplitudeChange?: (val: number) => void;
   wireframe: boolean;
   animateWave: boolean;
   resetSignal: number;
@@ -36,37 +36,36 @@ function evalPreset(preset: MathPresetId, x: number, y: number, t: number): numb
 }
 
 export const MathLabScene: React.FC<MathLabSceneProps> = ({
-  handState,
+  handStateRef,
   preset,
   customFormula,
   amplitude,
-  onAmplitudeChange,
   wireframe,
   animateWave,
   resetSignal,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
 
-  const handRef = useRef(handState);
+  const handRef = handStateRef;
   const presetRef = useRef(preset);
   const customFnRef = useRef<CompiledMathFn | null>(null);
   const ampRef = useRef(amplitude);
   const wireRef = useRef(wireframe);
   const animWaveRef = useRef(animateWave);
-  const onAmpChangeRef = useRef(onAmplitudeChange);
+  const surfaceDirtyRef = useRef(true);
 
   useEffect(() => {
-    handRef.current = handState;
     presetRef.current = preset;
     ampRef.current = amplitude;
     wireRef.current = wireframe;
     animWaveRef.current = animateWave;
-    onAmpChangeRef.current = onAmplitudeChange;
-  }, [handState, preset, amplitude, wireframe, animateWave, onAmplitudeChange]);
+    surfaceDirtyRef.current = true;
+  }, [preset, amplitude, wireframe, animateWave]);
 
   useEffect(() => {
     const { fn } = compileMathFormula(customFormula);
     customFnRef.current = fn;
+    surfaceDirtyRef.current = true;
   }, [customFormula]);
 
   const rootRef = useRef<THREE.Group | null>(null);
@@ -177,31 +176,34 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
       const curPreset = presetRef.current;
       const customFn = customFnRef.current;
 
-      for (let i = 0; i < posAttr.count; i++) {
-        const x = posAttr.getX(i);
-        const z = posAttr.getZ(i);
-        let rawY = 0;
-        if (curPreset === 'custom' && customFn) {
-          try {
-            const v = customFn(x, z, t);
-            rawY = Number.isFinite(v) ? THREE.MathUtils.clamp(v, -3.5, 3.5) : 0;
-          } catch {
-            rawY = 0;
+      if (animWaveRef.current || surfaceDirtyRef.current) {
+        surfaceDirtyRef.current = false;
+        for (let i = 0; i < posAttr.count; i++) {
+          const x = posAttr.getX(i);
+          const z = posAttr.getZ(i);
+          let rawY = 0;
+          if (curPreset === 'custom' && customFn) {
+            try {
+              const v = customFn(x, z, t);
+              rawY = Number.isFinite(v) ? THREE.MathUtils.clamp(v, -3.5, 3.5) : 0;
+            } catch {
+              rawY = 0;
+            }
+          } else {
+            rawY = evalPreset(curPreset, x, z, t);
           }
-        } else {
-          rawY = evalPreset(curPreset, x, z, t);
+
+          const y = rawY * amp;
+          posAttr.setY(i, y);
+
+          const normH = THREE.MathUtils.clamp((y + 1.5) / 3.0, 0, 1);
+          colorObj.setHSL(0.62 - normH * 0.58, 0.9, 0.55);
+          colAttr.setXYZ(i, colorObj.r, colorObj.g, colorObj.b);
         }
-
-        const y = rawY * amp;
-        posAttr.setY(i, y);
-
-        const normH = THREE.MathUtils.clamp((y + 1.5) / 3.0, 0, 1);
-        colorObj.setHSL(0.62 - normH * 0.58, 0.9, 0.55);
-        colAttr.setXYZ(i, colorObj.r, colorObj.g, colorObj.b);
+        posAttr.needsUpdate = true;
+        colAttr.needsUpdate = true;
+        geo.computeVertexNormals();
       }
-      posAttr.needsUpdate = true;
-      colAttr.needsUpdate = true;
-      geo.computeVertexNormals();
 
       const h = handRef.current;
       if (h.detected) {
@@ -225,7 +227,7 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
           root.rotation.y += dx * 4.0;
           root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 2.8, -0.8, 1.2);
           if (dDist !== 0) {
-            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 9, 4, 15);
+            zoomCameraRadial(camera, controls, -dDist * 9, 4, 15);
           }
           wasPinching = false;
         } else {
@@ -242,7 +244,7 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
             prevHandY = h.y;
 
             if (h.gesture === 'ZOOM') {
-              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 10, 4, 15);
+              zoomCameraRadial(camera, controls, dy * 10, 4, 15);
             } else {
               root.rotation.y += dx * 4.5;
               root.rotation.x = THREE.MathUtils.clamp(root.rotation.x + dy * 3.2, -0.8, 1.2);
@@ -267,6 +269,7 @@ export const MathLabScene: React.FC<MathLabSceneProps> = ({
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
       controls.dispose();
+      disposeObject3D(scene);
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);

@@ -345,8 +345,8 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           ctx: CanvasRenderingContext2D,
           lm: { x: number; y: number }[],
           strokeColor: string,
-          w: number,
-          h: number
+          mapX: (nx: number) => number,
+          mapY: (ny: number) => number
         ) => {
           ctx.strokeStyle = strokeColor;
           ctx.lineWidth = 2.5;
@@ -354,15 +354,15 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
             const a = lm[startIdx];
             const b = lm[endIdx];
             ctx.beginPath();
-            ctx.moveTo((1 - a.x) * w, a.y * h);
-            ctx.lineTo((1 - b.x) * w, b.y * h);
+            ctx.moveTo(mapX(a.x), mapY(a.y));
+            ctx.lineTo(mapX(b.x), mapY(b.y));
             ctx.stroke();
           }
           for (let i = 0; i < lm.length; i++) {
             const p = lm[i];
             ctx.fillStyle = i === 8 || i === 4 ? '#ffffff' : strokeColor;
             ctx.beginPath();
-            ctx.arc((1 - p.x) * w, p.y * h, i === 8 || i === 4 ? 5 : 2.8, 0, Math.PI * 2);
+            ctx.arc(mapX(p.x), mapY(p.y), i === 8 || i === 4 ? 5 : 2.8, 0, Math.PI * 2);
             ctx.fill();
           }
         };
@@ -372,9 +372,14 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
           const vid = videoRef.current;
           const canvas = canvasRef.current;
           if (vid && canvas && vid.readyState >= 2 && handLandmarker) {
-            if (canvas.width !== window.innerWidth || canvas.height !== window.innerHeight) {
-              canvas.width = window.innerWidth;
-              canvas.height = window.innerHeight;
+            const vw = window.innerWidth;
+            const vh = window.innerHeight;
+            const dpr = Math.min(window.devicePixelRatio || 1, 2);
+            const targetW = Math.round(vw * dpr);
+            const targetH = Math.round(vh * dpr);
+            if (canvas.width !== targetW || canvas.height !== targetH) {
+              canvas.width = targetW;
+              canvas.height = targetH;
             }
 
             const now = performance.now();
@@ -388,7 +393,18 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
             if (ctx && vid.currentTime !== lastVideoTime && now - lastDetectTime >= 50) {
               lastVideoTime = vid.currentTime;
               lastDetectTime = now;
-              ctx.clearRect(0, 0, canvas.width, canvas.height);
+              ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+              ctx.clearRect(0, 0, vw, vh);
+
+              const vidW = vid.videoWidth || 1280;
+              const vidH = vid.videoHeight || 720;
+              const coverScale = Math.max(vw / vidW, vh / vidH);
+              const renW = vidW * coverScale;
+              const renH = vidH * coverScale;
+              const offX = (vw - renW) * 0.5;
+              const offY = (vh - renH) * 0.5;
+              const mapX = (nx: number) => offX + (1 - nx) * renW;
+              const mapY = (ny: number) => offY + ny * renH;
 
               {
                 const result = handLandmarker.detectForVideo(vid, now);
@@ -409,11 +425,11 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                     const raw2 = classifyGesture(lm2, debounceRef.current.g2 === 'PINCH');
                     const g2 = stabilize(raw2.gesture, 2);
 
-                    // Use pinch center (midpoint of thumb & index) for precise control
-                    const p1x = 1 - (lm1[4].x + lm1[8].x) * 0.5;
-                    const p1y = (lm1[4].y + lm1[8].y) * 0.5;
-                    const p2x = 1 - (lm2[4].x + lm2[8].x) * 0.5;
-                    const p2y = (lm2[4].y + lm2[8].y) * 0.5;
+                    // Use pinch center (midpoint of thumb & index) mapped to viewport
+                    const p1x = mapX((lm1[4].x + lm1[8].x) * 0.5) / vw;
+                    const p1y = mapY((lm1[4].y + lm1[8].y) * 0.5) / vh;
+                    const p2x = mapX((lm2[4].x + lm2[8].x) * 0.5) / vw;
+                    const p2y = mapY((lm2[4].y + lm2[8].y) * 0.5) / vh;
 
                     const midX = (p1x + p2x) * 0.5;
                     const midY = (p1y + p2y) * 0.5;
@@ -442,15 +458,15 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                       ctx,
                       lm1,
                       bothPinched ? '#fbbf24' : 'rgba(148,163,184,0.6)',
-                      canvas.width,
-                      canvas.height
+                      mapX,
+                      mapY
                     );
                     drawHandSkeleton(
                       ctx,
                       lm2,
                       bothPinched ? '#fbbf24' : 'rgba(148,163,184,0.6)',
-                      canvas.width,
-                      canvas.height
+                      mapX,
+                      mapY
                     );
 
                     if (bothPinched) {
@@ -458,17 +474,17 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                       ctx.lineWidth = 3;
                       ctx.setLineDash([6, 6]);
                       ctx.beginPath();
-                      ctx.moveTo(p1x * canvas.width, p1y * canvas.height);
-                      ctx.lineTo(p2x * canvas.width, p2y * canvas.height);
+                      ctx.moveTo(p1x * vw, p1y * vh);
+                      ctx.lineTo(p2x * vw, p2y * vh);
                       ctx.stroke();
                       ctx.setLineDash([]);
                     }
                   } else {
                     // Single hand: use pinch center for Grab, index tip for Point
-                    const rawX = 1 - (lm1[4].x + lm1[8].x) * 0.5;
-                    const rawY = (lm1[4].y + lm1[8].y) * 0.5;
-                    const rawPX = 1 - lm1[8].x;
-                    const rawPY = lm1[8].y;
+                    const rawX = mapX((lm1[4].x + lm1[8].x) * 0.5) / vw;
+                    const rawY = mapY((lm1[4].y + lm1[8].y) * 0.5) / vh;
+                    const rawPX = mapX(lm1[8].x) / vw;
+                    const rawPY = mapY(lm1[8].y) / vh;
 
                     s.x += (rawX - s.x) * alpha;
                     s.y += (rawY - s.y) * alpha;
@@ -500,7 +516,7 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                             : g1 === 'EXPLODE'
                               ? '#f43f5e'
                               : 'rgba(148,163,184,0.55)';
-                    drawHandSkeleton(ctx, lm1, color, canvas.width, canvas.height);
+                    drawHandSkeleton(ctx, lm1, color, mapX, mapY);
                   }
                 } else {
                   debounceRef.current.g1 = 'NONE';

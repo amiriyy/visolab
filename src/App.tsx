@@ -28,7 +28,7 @@ import {
   X,
   XCircle,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnatomyScene } from './components/AnatomyScene';
 import { AtomLabScene, type AtomElementId } from './components/AtomLabScene';
 import { HandTracker } from './components/HandTracker';
@@ -84,7 +84,14 @@ export function App() {
   const [cameraEnabled, setCameraEnabled] = useState(true);
   const [arBackground, setArBackground] = useState(true);
   const [controlMode, setControlMode] = useState<HandControlMode>('single');
-  const [handState, setHandState] = useState<HandState>(INITIAL_HAND);
+  const handStateRef = useRef<HandState>(INITIAL_HAND);
+  const [handBadge, setHandBadge] = useState({
+    detected: false,
+    handCount: 0,
+    gesture: 'NONE' as HandState['gesture'],
+    twoHandBothPinched: false,
+  });
+  const examLockRef = useRef(false);
   const [camStatus, setCamStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle');
   const [camQuality, setCamQuality] = useState<CameraQuality>({
     checked: false,
@@ -164,7 +171,20 @@ export function App() {
   const [solarSpeed, setSolarSpeed] = useState(1.0);
 
   const handleHandUpdate = useCallback((state: HandState) => {
-    setHandState(state);
+    handStateRef.current = state;
+    setHandBadge((prev) =>
+      prev.detected === state.detected &&
+      prev.handCount === state.handCount &&
+      prev.gesture === state.gesture &&
+      prev.twoHandBothPinched === state.twoHandBothPinched
+        ? prev
+        : {
+            detected: state.detected,
+            handCount: state.handCount,
+            gesture: state.gesture,
+            twoHandBothPinched: state.twoHandBothPinched,
+          }
+    );
   }, []);
 
   const handleStatusChange = useCallback(
@@ -208,9 +228,10 @@ export function App() {
       setLearnedParts(next);
       localStorage.setItem('visolab_learned', JSON.stringify(next));
     }
-    if (examActive && partId) {
+    if (examActive && partId && !examLockRef.current) {
       const targetId = EXAM_TARGETS[examStep];
       if (partId === targetId) {
+        examLockRef.current = true;
         setExamFeedback('correct');
         const nextScore = examScore + 1;
         setExamScore(nextScore);
@@ -219,6 +240,7 @@ export function App() {
           localStorage.setItem('visolab_best_exam', String(nextScore));
         }
         setTimeout(() => {
+          examLockRef.current = false;
           setExamFeedback(null);
           if (examStep + 1 < EXAM_TARGETS.length) {
             setExamStep((st) => st + 1);
@@ -227,8 +249,12 @@ export function App() {
           }
         }, 1200);
       } else {
+        examLockRef.current = true;
         setExamFeedback('wrong');
-        setTimeout(() => setExamFeedback(null), 900);
+        setTimeout(() => {
+          examLockRef.current = false;
+          setExamFeedback(null);
+        }, 900);
       }
     }
   };
@@ -297,7 +323,7 @@ export function App() {
       <main className="relative z-10 h-full w-full">
         {activeLab === 'heart' && activeOrgan === 'heart' && (
           <HeartScene
-            handState={handState}
+            handStateRef={handStateRef}
             bpm={bpm}
             clinicalMode={clinicalMode}
             xrayMode={xrayMode}
@@ -318,7 +344,7 @@ export function App() {
         {activeLab === 'heart' && activeOrgan !== 'heart' && (
           <AnatomyScene
             organId={activeOrgan}
-            handState={handState}
+            handStateRef={handStateRef}
             xrayMode={xrayMode}
             explodeAmount={explodeAmount}
             selectedPartId={selectedPartId}
@@ -332,7 +358,7 @@ export function App() {
         )}
         {activeLab === 'math' && (
           <MathLabScene
-            handState={handState}
+            handStateRef={handStateRef}
             preset={mathPreset}
             customFormula={customFormula}
             amplitude={mathAmp}
@@ -344,7 +370,7 @@ export function App() {
         )}
         {activeLab === 'atom' && (
           <AtomLabScene
-            handState={handState}
+            handStateRef={handStateRef}
             element={atomElement}
             orbitSpeed={atomSpeed}
             onOrbitSpeedChange={setAtomSpeed}
@@ -353,7 +379,7 @@ export function App() {
         )}
         {activeLab === 'solar' && (
           <SolarLabScene
-            handState={handState}
+            handStateRef={handStateRef}
             timeScale={solarSpeed}
             onTimeScaleChange={setSolarSpeed}
             resetSignal={resetSignal}
@@ -397,7 +423,7 @@ export function App() {
               ? 'bg-slate-500'
               : camStatus === 'loading'
                 ? 'bg-amber-400 animate-ping'
-                : handState.detected
+                : handBadge.detected
                   ? 'bg-emerald-400 animate-pulse'
                   : 'bg-cyan-400'
           }`}
@@ -407,18 +433,18 @@ export function App() {
             ? 'Sichqoncha rejimi'
             : camStatus === 'loading'
               ? 'AI yuklanmoqda...'
-              : handState.detected
-                ? handState.handCount === 2
-                  ? handState.twoHandBothPinched
+              : handBadge.detected
+                ? handBadge.handCount === 2
+                  ? handBadge.twoHandBothPinched
                     ? '🤏🤏 2 Qo‘l: Zoom & Aylantirish'
                     : '🙌 Chimchilab torting (Zoom)'
-                  : handState.gesture === 'PINCH'
+                  : handBadge.gesture === 'PINCH'
                     ? '🤏 Ushlab aylantirish'
-                    : handState.gesture === 'ZOOM'
+                    : handBadge.gesture === 'ZOOM'
                       ? '✌️ Yaqinlashtirish (Zoom)'
-                      : handState.gesture === 'EXPLODE'
+                      : handBadge.gesture === 'EXPLODE'
                         ? '🤟 3 Barmoq: Ajratish / Yig‘ish'
-                        : handState.gesture === 'POINT'
+                        : handBadge.gesture === 'POINT'
                           ? '☝️ Qismni tanlash'
                           : '🖐️ Erkin (chimchilab ushlang)'
                 : controlMode === 'dual'

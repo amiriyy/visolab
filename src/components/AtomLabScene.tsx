@@ -1,16 +1,16 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { configureSmartboardControls, createAdaptiveQuality } from '../utils/sceneInteraction';
+import { configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
 import type { HandState } from '../types/lab';
 
 export type AtomElementId = 'H' | 'He' | 'C' | 'O';
 
 interface AtomLabSceneProps {
-  handState: HandState;
+  handStateRef: React.RefObject<HandState>;
   element: AtomElementId;
   orbitSpeed: number;
-  onOrbitSpeedChange: (val: number) => void;
+  onOrbitSpeedChange?: (val: number) => void;
   resetSignal: number;
 }
 
@@ -65,19 +65,25 @@ const ELEMENTS: Record<
 };
 
 export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
-  handState,
+  handStateRef,
   element,
   orbitSpeed,
   resetSignal,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const handRef = useRef(handState);
+  const handRef = handStateRef;
   const speedRef = useRef(orbitSpeed);
+  const electronsRef = useRef<{
+    mesh: THREE.Mesh;
+    trails: THREE.Mesh[];
+    radius: number;
+    angleOffset: number;
+    speedMul: number;
+  }[]>([]);
 
   useEffect(() => {
-    handRef.current = handState;
     speedRef.current = orbitSpeed;
-  }, [handState, orbitSpeed]);
+  }, [orbitSpeed]);
 
   const rootRef = useRef<THREE.Group | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
@@ -130,6 +136,115 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
     scene.add(root);
     rootRef.current = root;
 
+    const handleResize = () => {
+      if (!container) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    };
+    window.addEventListener('resize', handleResize);
+
+    let animId = 0;
+    const clock = new THREE.Clock();
+    let prevHandX = 0.5;
+    let prevHandY = 0.5;
+    let prevTwoDist = 0.35;
+    let wasPinching = false;
+    let wasTwoPinching = false;
+
+    const animate = () => {
+      animId = requestAnimationFrame(animate);
+      const elapsed = clock.getElapsedTime();
+
+      for (const el of electronsRef.current) {
+        const angle = el.angleOffset + elapsed * speedRef.current * el.speedMul;
+        el.mesh.position.set(Math.cos(angle) * el.radius, Math.sin(angle) * el.radius, 0);
+        el.trails.forEach((tm, ti) => {
+          const ta = angle - (ti + 1) * 0.11;
+          tm.position.set(Math.cos(ta) * el.radius, Math.sin(ta) * el.radius, 0);
+        });
+      }
+
+      const h = handRef.current;
+      if (h.detected) {
+        if (h.handCount === 2 && h.twoHandBothPinched) {
+          if (!wasTwoPinching) {
+            prevHandX = h.x;
+            prevHandY = h.y;
+            prevTwoDist = h.twoHandDistance;
+            wasTwoPinching = true;
+          }
+          const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
+          const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
+          const dDist =
+            Math.abs(h.twoHandDistance - prevTwoDist) > 0.0025
+              ? h.twoHandDistance - prevTwoDist
+              : 0;
+          prevHandX = h.x;
+          prevHandY = h.y;
+          prevTwoDist = h.twoHandDistance;
+
+          root.rotation.y += dx * 4.2;
+          root.rotation.x += dy * 3.2;
+          if (dDist !== 0) {
+            zoomCameraRadial(camera, controls, -dDist * 8, 3, 12);
+          }
+          wasPinching = false;
+        } else {
+          wasTwoPinching = false;
+          if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
+            if (!wasPinching) {
+              prevHandX = h.x;
+              prevHandY = h.y;
+              wasPinching = true;
+            }
+            const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
+            const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
+            prevHandX = h.x;
+            prevHandY = h.y;
+
+            if (h.gesture === 'ZOOM') {
+              zoomCameraRadial(camera, controls, dy * 9, 3, 12);
+            } else {
+              root.rotation.y += dx * 4.8;
+              root.rotation.x += dy * 3.6;
+            }
+          } else {
+            wasPinching = false;
+          }
+        }
+      } else {
+        wasPinching = false;
+        wasTwoPinching = false;
+      }
+
+      controls.update();
+      tickQuality(performance.now());
+      renderer.render(scene, camera);
+    };
+
+    animate();
+
+    return () => {
+      cancelAnimationFrame(animId);
+      window.removeEventListener('resize', handleResize);
+      controls.dispose();
+      disposeObject3D(scene);
+      renderer.dispose();
+      if (container.contains(renderer.domElement)) {
+        container.removeChild(renderer.domElement);
+      }
+    };
+  }, []);
+
+  // Rebuild only atom meshes when element changes (preserves WebGL context)
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+
+    disposeObject3D(root);
+    root.clear();
+
     const cfg = ELEMENTS[element];
     const nucleonGeo = new THREE.SphereGeometry(0.18, 22, 22);
     const protonMat = new THREE.MeshStandardMaterial({
@@ -159,7 +274,6 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
       root.add(m);
     }
 
-    // Nucleus glowing energy aura
     const aura = new THREE.Mesh(
       new THREE.SphereGeometry(0.58, 24, 24),
       new THREE.MeshBasicMaterial({
@@ -180,14 +294,7 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
       opacity: 0.4,
     });
 
-    const electrons: {
-      mesh: THREE.Mesh;
-      trails: THREE.Mesh[];
-      radius: number;
-      angleOffset: number;
-      speedMul: number;
-    }[] = [];
-
+    const electrons: typeof electronsRef.current = [];
     cfg.shells.forEach((count, shellIdx) => {
       const radius = 1.35 + shellIdx * 0.95;
       const ringGroup = new THREE.Group();
@@ -224,104 +331,7 @@ export const AtomLabScene: React.FC<AtomLabSceneProps> = ({
       }
     });
 
-    const handleResize = () => {
-      if (!container) return;
-      camera.aspect = container.clientWidth / container.clientHeight;
-      camera.updateProjectionMatrix();
-      renderer.setSize(container.clientWidth, container.clientHeight);
-    };
-    window.addEventListener('resize', handleResize);
-
-    let animId = 0;
-    const clock = new THREE.Clock();
-    let prevHandX = 0.5;
-    let prevHandY = 0.5;
-    let prevTwoDist = 0.35;
-    let wasPinching = false;
-    let wasTwoPinching = false;
-
-    const animate = () => {
-      animId = requestAnimationFrame(animate);
-      const elapsed = clock.getElapsedTime();
-
-      for (const el of electrons) {
-        const angle = el.angleOffset + elapsed * speedRef.current * el.speedMul;
-        el.mesh.position.set(Math.cos(angle) * el.radius, Math.sin(angle) * el.radius, 0);
-        el.trails.forEach((tm, ti) => {
-          const ta = angle - (ti + 1) * 0.11;
-          tm.position.set(Math.cos(ta) * el.radius, Math.sin(ta) * el.radius, 0);
-        });
-      }
-
-      const h = handRef.current;
-      if (h.detected) {
-        if (h.handCount === 2 && h.twoHandBothPinched) {
-          if (!wasTwoPinching) {
-            prevHandX = h.x;
-            prevHandY = h.y;
-            prevTwoDist = h.twoHandDistance;
-            wasTwoPinching = true;
-          }
-          const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
-          const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
-          const dDist =
-            Math.abs(h.twoHandDistance - prevTwoDist) > 0.0025
-              ? h.twoHandDistance - prevTwoDist
-              : 0;
-          prevHandX = h.x;
-          prevHandY = h.y;
-          prevTwoDist = h.twoHandDistance;
-
-          root.rotation.y += dx * 4.2;
-          root.rotation.x += dy * 3.2;
-          if (dDist !== 0) {
-            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 8, 3, 12);
-          }
-          wasPinching = false;
-        } else {
-          wasTwoPinching = false;
-          if (h.gesture === 'PINCH' || h.gesture === 'ZOOM') {
-            if (!wasPinching) {
-              prevHandX = h.x;
-              prevHandY = h.y;
-              wasPinching = true;
-            }
-            const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
-            const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
-            prevHandX = h.x;
-            prevHandY = h.y;
-
-            if (h.gesture === 'ZOOM') {
-              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 9, 3, 12);
-            } else {
-              root.rotation.y += dx * 4.8;
-              root.rotation.x += dy * 3.6;
-            }
-          } else {
-            wasPinching = false;
-          }
-        }
-      } else {
-        wasPinching = false;
-        wasTwoPinching = false;
-      }
-
-      controls.update();
-      tickQuality(performance.now());
-      renderer.render(scene, camera);
-    };
-
-    animate();
-
-    return () => {
-      cancelAnimationFrame(animId);
-      window.removeEventListener('resize', handleResize);
-      controls.dispose();
-      renderer.dispose();
-      if (container.contains(renderer.domElement)) {
-        container.removeChild(renderer.domElement);
-      }
-    };
+    electronsRef.current = electrons;
   }, [element]);
 
   const info = ELEMENTS[element];

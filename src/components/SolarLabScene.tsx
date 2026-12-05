@@ -2,13 +2,13 @@ import { ArrowLeft, X } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { configureSmartboardControls, createAdaptiveQuality } from '../utils/sceneInteraction';
+import { configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
 import type { HandState } from '../types/lab';
 
 interface SolarLabSceneProps {
-  handState: HandState;
+  handStateRef: React.RefObject<HandState>;
   timeScale: number;
-  onTimeScaleChange: (val: number) => void;
+  onTimeScaleChange?: (val: number) => void;
   resetSignal: number;
 }
 
@@ -100,7 +100,28 @@ const PLANETS: PlanetData[] = [
   },
 ];
 
+function mulberry32(seed: number) {
+  let a = seed;
+  return () => {
+    a |= 0;
+    a = (a + 0x6d2b79f5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasTexture {
+  const seedMap: Record<string, number> = {
+    sun: 101,
+    mercury: 202,
+    venus: 303,
+    earth: 404,
+    mars: 505,
+    jupiter: 606,
+    saturn: 707,
+  };
+  const rand = mulberry32(seedMap[type] ?? 999);
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 512;
@@ -116,7 +137,7 @@ function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasText
     for (let i = 0; i < 350; i++) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(255,250,200,0.2)' : 'rgba(194,65,12,0.22)';
       ctx.beginPath();
-      ctx.arc(Math.random() * 1024, Math.random() * 512, 6 + Math.random() * 28, 0, Math.PI * 2);
+      ctx.arc(rand() * 1024, rand() * 512, 6 + rand() * 28, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (type === 'earth') {
@@ -129,13 +150,13 @@ function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasText
 
     // Continents with coastal shading
     for (let i = 0; i < 55; i++) {
-      const cx = Math.random() * 1024;
-      const cy = 70 + Math.random() * 372;
-      const rx = 22 + Math.random() * 75;
-      const ry = 14 + Math.random() * 44;
+      const cx = rand() * 1024;
+      const cy = 70 + rand() * 372;
+      const rx = 22 + rand() * 75;
+      const ry = 14 + rand() * 44;
       ctx.fillStyle = i % 3 === 0 ? '#166534' : i % 3 === 1 ? '#15803d' : '#854d0e';
       ctx.beginPath();
-      ctx.ellipse(cx, cy, rx, ry, Math.random() * Math.PI, 0, Math.PI * 2);
+      ctx.ellipse(cx, cy, rx, ry, rand() * Math.PI, 0, Math.PI * 2);
       ctx.fill();
     }
     // Polar ice caps
@@ -147,10 +168,10 @@ function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasText
     for (let i = 0; i < 95; i++) {
       ctx.beginPath();
       ctx.ellipse(
-        Math.random() * 1024,
-        Math.random() * 512,
-        28 + Math.random() * 90,
-        4 + Math.random() * 10,
+        rand() * 1024,
+        rand() * 512,
+        28 + rand() * 90,
+        4 + rand() * 10,
         0.1,
         0,
         Math.PI * 2
@@ -183,7 +204,7 @@ function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasText
     for (let i = 0; i < 120; i++) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(124, 45, 18, 0.45)' : 'rgba(251, 146, 60, 0.18)';
       ctx.beginPath();
-      ctx.arc(Math.random() * 1024, Math.random() * 512, 8 + Math.random() * 38, 0, Math.PI * 2);
+      ctx.arc(rand() * 1024, rand() * 512, 8 + rand() * 38, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.fillStyle = 'rgba(248, 250, 252, 0.7)';
@@ -195,7 +216,7 @@ function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasText
     for (let i = 0; i < 140; i++) {
       ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.22)';
       ctx.beginPath();
-      ctx.arc(Math.random() * 1024, Math.random() * 512, 4 + Math.random() * 24, 0, Math.PI * 2);
+      ctx.arc(rand() * 1024, rand() * 512, 4 + rand() * 24, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -206,25 +227,21 @@ function createPlanetTexture(type: PlanetData['type'] | 'sun'): THREE.CanvasText
 }
 
 export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
-  handState,
+  handStateRef,
   timeScale,
-  onTimeScaleChange,
   resetSignal,
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const [selectedPlanet, setSelectedPlanet] = useState<PlanetData | null>(null);
 
-  const handRef = useRef(handState);
+  const handRef = handStateRef;
   const timeRef = useRef(timeScale);
-  const onTimeChangeRef = useRef(onTimeScaleChange);
   const selectedRef = useRef<PlanetData | null>(selectedPlanet);
 
   useEffect(() => {
-    handRef.current = handState;
     timeRef.current = timeScale;
-    onTimeChangeRef.current = onTimeScaleChange;
     selectedRef.current = selectedPlanet;
-  }, [handState, timeScale, onTimeScaleChange, selectedPlanet]);
+  }, [timeScale, selectedPlanet]);
 
   const rootRef = useRef<THREE.Group | null>(null);
   const focusGroupRef = useRef<THREE.Group | null>(null);
@@ -246,9 +263,8 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
   useEffect(() => {
     const focusGroup = focusGroupRef.current;
     if (!focusGroup) return;
-    while (focusGroup.children.length > 0) {
-      focusGroup.remove(focusGroup.children[0]);
-    }
+    disposeObject3D(focusGroup);
+    focusGroup.clear();
     if (!selectedPlanet) return;
 
     const planetSphere = new THREE.Mesh(
@@ -523,7 +539,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
             1.3
           );
           if (dDist !== 0) {
-            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 10, 2.5, 16);
+            zoomCameraRadial(camera, controls, -dDist * 10, 2.5, 16);
           }
           wasPinching = false;
         } else {
@@ -540,7 +556,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
             prevHandY = h.y;
 
             if (h.gesture === 'ZOOM') {
-              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 11, 2.5, 16);
+              zoomCameraRadial(camera, controls, dy * 11, 2.5, 16);
             } else {
               activeTarget.rotation.y += dx * 4.5;
               activeTarget.rotation.x = THREE.MathUtils.clamp(
@@ -571,6 +587,7 @@ export const SolarLabScene: React.FC<SolarLabSceneProps> = ({
       renderer.domElement.removeEventListener('pointerdown', handlePointerDown);
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       controls.dispose();
+      disposeObject3D(scene);
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);

@@ -18,6 +18,7 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { UserProfile } from '../types/lab';
+import { disposeObject3D } from '../utils/sceneInteraction';
 
 interface LandingPageProps {
   existingUser: UserProfile | null;
@@ -190,6 +191,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ existingUser, onEnterL
       cancelAnimationFrame(animId);
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('resize', onResize);
+      disposeObject3D(scene);
       renderer.dispose();
       if (container.contains(renderer.domElement)) container.removeChild(renderer.domElement);
     };

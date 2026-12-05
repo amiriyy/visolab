@@ -3,14 +3,14 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { configureSmartboardControls, createAdaptiveQuality } from '../utils/sceneInteraction';
+import { configureSmartboardControls, createAdaptiveQuality, disposeObject3D, zoomCameraRadial } from '../utils/sceneInteraction';
 import { HEART_PARTS } from '../data/heartData';
 import type { AppLanguage, HandState, HeartClinicalMode, ThemeMode } from '../types/lab';
 import { playHeartThump } from '../utils/heartAudio';
 import { speakText, stopSpeech } from '../utils/speech';
 
 interface HeartSceneProps {
-  handState: HandState;
+  handStateRef: React.RefObject<HandState>;
   bpm: number;
   clinicalMode: HeartClinicalMode;
   xrayMode: boolean;
@@ -37,7 +37,7 @@ interface MeshRecord {
 }
 
 export const HeartScene: React.FC<HeartSceneProps> = ({
-  handState,
+  handStateRef,
   bpm,
   clinicalMode,
   xrayMode,
@@ -64,8 +64,9 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
   const [modelError, setModelError] = useState<string | null>(null);
   const [hoverInfo, setHoverInfo] = useState<{ id: string; x: number; y: number } | null>(null);
 
-  const handRef = useRef(handState);
-  handRef.current = handState;
+  const handRef = handStateRef;
+  const showEcgRef = useRef(showEcg);
+  showEcgRef.current = showEcg;
   const bpmRef = useRef(bpm);
   bpmRef.current = bpm;
   const clinicalRef = useRef(clinicalMode);
@@ -411,10 +412,14 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     };
 
     let prevPhase = 0;
+    let lastEcgDraw = 0;
+    let prevXray = xrayRef.current;
+    const _targetPos = new THREE.Vector3();
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
       const elapsed = clock.getElapsedTime();
+      const nowMs = performance.now();
 
       // Physiological & Arrhythmia beat modulation
       let beatFreq = bpmRef.current / 60;
@@ -432,7 +437,10 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       }
       prevPhase = phase;
 
-      drawEcg(phase);
+      if (showEcgRef.current && nowMs - lastEcgDraw >= 16) {
+        lastEcgDraw = nowMs;
+        drawEcg(phase);
+      }
 
       // Hand Gesture Control (Apple Vision Pro Pinch-to-Grab Clutch)
       const h = handRef.current;
@@ -461,7 +469,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
             1.1
           );
           if (dDist !== 0) {
-            camera.position.z = THREE.MathUtils.clamp(camera.position.z - dDist * 8.5, 2.0, 7.5);
+            zoomCameraRadial(camera, controls, -dDist * 8.5, 2.0, 7.5);
           }
           wasPinching = false;
           if (pointerDotRef.current) pointerDotRef.current.style.opacity = '0';
@@ -484,7 +492,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
             prevHandY = h.y;
 
             if (h.gesture === 'ZOOM') {
-              camera.position.z = THREE.MathUtils.clamp(camera.position.z + dy * 8.0, 1.8, 7.5);
+              zoomCameraRadial(camera, controls, dy * 8.0, 1.8, 7.5);
             } else {
               heartRoot.rotation.y += dx * 5.0;
               heartRoot.rotation.x = THREE.MathUtils.clamp(
@@ -552,22 +560,22 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       if (!isDissected) {
         realHeartGroup.scale.setScalar(pulse);
         const isXray = xrayRef.current;
+        const xrayChanged = isXray !== prevXray;
+        prevXray = isXray;
         for (const mat of realHeartMats) {
           mat.transparent = isXray;
           mat.opacity = isXray ? 0.32 : 1.0;
           mat.depthWrite = !isXray;
           mat.emissive.setHex(isXray ? 0x0891b2 : 0x000000);
           mat.emissiveIntensity = isXray ? 0.45 : 0;
+          if (xrayChanged) mat.needsUpdate = true;
         }
       }
 
       for (const rec of meshRecords) {
         if (isDissected) {
-          rec.mesh.position.lerpVectors(
-            rec.basePos,
-            rec.basePos.clone().add(rec.explodeVec),
-            exp
-          );
+          _targetPos.copy(rec.basePos).add(rec.explodeVec);
+          rec.mesh.position.lerpVectors(rec.basePos, _targetPos, exp);
         } else {
           rec.mesh.position.copy(rec.basePos);
         }
@@ -648,6 +656,7 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
       renderer.domElement.removeEventListener('pointerup', handlePointerUp);
       renderer.domElement.removeEventListener('pointermove', handlePointerMove);
       controls.dispose();
+      disposeObject3D(scene);
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);

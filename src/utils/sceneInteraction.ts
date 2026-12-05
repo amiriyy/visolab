@@ -19,6 +19,51 @@ export function configureSmartboardControls(controls: OrbitControls) {
   }
 }
 
+const _zoomOffset = new THREE.Vector3();
+
+/**
+ * Zooms camera radially along the vector from `controls.target` instead of mutating `position.z`,
+ * preserving orbit angle when the user has rotated the view.
+ */
+export function zoomCameraRadial(
+  camera: THREE.PerspectiveCamera,
+  controls: OrbitControls,
+  delta: number,
+  minDist: number,
+  maxDist: number
+) {
+  _zoomOffset.copy(camera.position).sub(controls.target);
+  const dist = _zoomOffset.length();
+  if (dist < 1e-4) return;
+  const nextDist = THREE.MathUtils.clamp(dist + delta, minDist, maxDist);
+  _zoomOffset.multiplyScalar(nextDist / dist);
+  camera.position.copy(controls.target).add(_zoomOffset);
+}
+
+/**
+ * Recursively disposes all geometries, materials, and textures in a Three.js scene/group.
+ */
+export function disposeObject3D(root: THREE.Object3D) {
+  root.traverse((obj) => {
+    const mesh = obj as THREE.Mesh;
+    if (mesh.geometry) {
+      mesh.geometry.dispose();
+    }
+    const mat = mesh.material;
+    if (mat) {
+      const mats = Array.isArray(mat) ? mat : [mat];
+      for (const m of mats) {
+        for (const val of Object.values(m)) {
+          if (val && typeof val === 'object' && 'isTexture' in val && typeof val.dispose === 'function') {
+            val.dispose();
+          }
+        }
+        m.dispose();
+      }
+    }
+  });
+}
+
 /**
  * Caps initial pixel ratio for 4K smartboards and steps resolution down if FPS drops below 26.
  */
