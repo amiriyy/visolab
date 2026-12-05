@@ -1,0 +1,16 @@
+{
+  "name": "VisoLab — 3D AR Virtual Laboratoriya",
+  "short_name": "VisoLab",
+  "description": "Oddiy veb-kamera orqali qo‘l bilan boshqariladigan 3D AR ta’lim laboratoriyasi",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#020617",
+  "theme_color": "#06b6d4",
+  "icons": [
+    {
+      "src": "./favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}
