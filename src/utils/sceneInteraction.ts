@@ -91,6 +91,16 @@ export function zoomCameraRadial(
   minDist: number,
   maxDist: number
 ) {
+  // When zooming in after horizontal pan, gently recenter X/Z so the model doesn't fly off-screen
+  if (delta < 0) {
+    const pull = Math.min(0.18, Math.abs(delta) * 0.12);
+    const dx = -controls.target.x * pull;
+    const dz = -controls.target.z * pull;
+    controls.target.x += dx;
+    controls.target.z += dz;
+    camera.position.x += dx;
+    camera.position.z += dz;
+  }
   _zoomOffset.copy(camera.position).sub(controls.target);
   const dist = _zoomOffset.length();
   if (dist < 1e-4) return;

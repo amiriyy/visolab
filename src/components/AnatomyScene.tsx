@@ -373,6 +373,8 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
     let wasTwoPinching = false;
     let handExplodeOffset = 0;
     let prevZoomY = 0.5;
+    let zoomAnchorY = 0.5;
+    let zoomUnlocked = false;
     let wasZooming = false;
     let prevGesture = 'NONE';
     let lastPointPart: string | null = null;
@@ -468,14 +470,23 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
             wasPinching = true;
             wasZooming = false;
           } else if (hand.gesture === 'ZOOM') {
-            if (wasZooming && prevGesture === 'ZOOM') {
-              const rawDy = hand.y - prevZoomY;
-              if (Math.abs(rawDy) > 0.008) {
-                const dy = rawDy - Math.sign(rawDy) * 0.008;
-                zoomCameraRadial(camera, controls, dy * 8.5, 1.8, 9.0);
+            if (!wasZooming || prevGesture !== 'ZOOM') {
+              zoomAnchorY = hand.y;
+              zoomUnlocked = false;
+              prevZoomY = hand.y;
+            } else {
+              if (!zoomUnlocked && Math.abs(hand.y - zoomAnchorY) >= 0.03) {
+                zoomUnlocked = true;
+                prevZoomY = hand.y;
+              }
+              if (zoomUnlocked) {
+                const dy = hand.y - prevZoomY;
+                if (dy !== 0) {
+                  zoomCameraRadial(camera, controls, dy * 8.5, 1.8, 9.0);
+                }
+                prevZoomY = hand.y;
               }
             }
-            prevZoomY = hand.y;
             prevGesture = 'ZOOM';
             wasZooming = true;
             wasPinching = false;

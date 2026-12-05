@@ -394,6 +394,8 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
     let prevTwoDist = 0.35;
     let wasPinching = false;
     let prevGesture = 'NONE';
+    let zoomAnchorY = 0.5;
+    let zoomUnlocked = false;
     let wasTwoPinching = false;
     let wasExploding = false;
     let lastPointSelectTime = 0;
@@ -505,6 +507,8 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
             if (!wasPinching || prevGesture !== h.gesture) {
               prevHandX = h.x;
               prevHandY = h.y;
+              zoomAnchorY = h.y;
+              zoomUnlocked = false;
               wasPinching = true;
               prevGesture = h.gesture;
               // Auto-dismiss floating explanation card when user starts rotating with hand
@@ -512,18 +516,25 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
                 stopSpeech();
                 onSelectPartRef.current(null);
               }
+            } else if (h.gesture === 'ZOOM') {
+              if (!zoomUnlocked && Math.abs(h.y - zoomAnchorY) >= 0.03) {
+                zoomUnlocked = true;
+                prevHandY = h.y;
+              }
+              if (zoomUnlocked) {
+                const dy = h.y - prevHandY;
+                if (dy !== 0) {
+                  zoomCameraRadial(camera, controls, dy * 8.5, 1.8, 7.5);
+                }
+                prevHandY = h.y;
+              }
             } else {
               const dx = Math.abs(h.x - prevHandX) > 0.0025 ? h.x - prevHandX : 0;
               const dy = Math.abs(h.y - prevHandY) > 0.0025 ? h.y - prevHandY : 0;
               prevHandX = h.x;
               prevHandY = h.y;
 
-              if (h.gesture === 'ZOOM') {
-                if (Math.abs(dy) > 0.008) {
-                  const zDy = dy - Math.sign(dy) * 0.008;
-                  zoomCameraRadial(camera, controls, zDy * 8.5, 1.8, 7.5);
-                }
-              } else if (h.gesture === 'FIST' || panModeRef.current) {
+              if (h.gesture === 'FIST' || panModeRef.current) {
                 panCamera(camera, controls, dx * 4.2, dy * 4.2);
               } else {
                 heartRoot.rotation.y += dx * 5.0;
