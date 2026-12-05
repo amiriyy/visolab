@@ -475,14 +475,14 @@ export const AnatomyScene: React.FC<AnatomySceneProps> = ({
               zoomUnlocked = false;
               prevZoomY = hand.y;
             } else {
-              if (!zoomUnlocked && Math.abs(hand.y - zoomAnchorY) >= 0.03) {
+              if (!zoomUnlocked && Math.abs(hand.y - zoomAnchorY) >= 0.015) {
                 zoomUnlocked = true;
                 prevZoomY = hand.y;
               }
               if (zoomUnlocked) {
                 const dy = hand.y - prevZoomY;
                 if (dy !== 0) {
-                  zoomCameraRadial(camera, controls, dy * 8.5, 1.8, 9.0);
+                  zoomCameraRadial(camera, controls, dy * 11.5, 1.8, 9.0);
                 }
                 prevZoomY = hand.y;
               }

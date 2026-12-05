@@ -517,14 +517,14 @@ export const HeartScene: React.FC<HeartSceneProps> = ({
                 onSelectPartRef.current(null);
               }
             } else if (h.gesture === 'ZOOM') {
-              if (!zoomUnlocked && Math.abs(h.y - zoomAnchorY) >= 0.03) {
+              if (!zoomUnlocked && Math.abs(h.y - zoomAnchorY) >= 0.015) {
                 zoomUnlocked = true;
                 prevHandY = h.y;
               }
               if (zoomUnlocked) {
                 const dy = h.y - prevHandY;
                 if (dy !== 0) {
-                  zoomCameraRadial(camera, controls, dy * 8.5, 1.8, 7.5);
+                  zoomCameraRadial(camera, controls, dy * 11.5, 1.8, 7.5);
                 }
                 prevHandY = h.y;
               }

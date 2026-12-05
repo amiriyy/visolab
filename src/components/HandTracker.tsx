@@ -92,12 +92,12 @@ function classifyGesture(
 
   // Peace / V-sign (✌️): Index + Middle extended, Ring + Pinky curled -> 1-Hand Zoom!
   if (
-    pinchRatio > 0.52 &&
-    indexDist > indexPipDist * 1.12 &&
-    middleDist > middlePipDist * 1.12 &&
-    indexDist > ringDist * 1.18 &&
-    middleDist > ringDist * 1.15 &&
-    indexDist > pinkyDist * 1.15
+    pinchRatio > 0.44 &&
+    indexDist > indexPipDist * 1.1 &&
+    middleDist > middlePipDist * 1.1 &&
+    indexDist > ringDist * 1.12 &&
+    middleDist > ringDist * 1.12 &&
+    indexDist > pinkyDist * 1.12
   ) {
     return { gesture: 'ZOOM', pinchRatio };
   }
@@ -497,13 +497,13 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
                       ctx.setLineDash([]);
                     }
                   } else {
-                    // Single hand: use palm center for Fist Pan, pinch center for Grab, index tip for Point
+                    // Single hand: use palm center for Fist/Zoom, pinch center for Grab, index tip for Point
                     const rawX =
-                      g1 === 'FIST'
+                      g1 === 'FIST' || g1 === 'ZOOM'
                         ? mapX(lm1[9].x) / vw
                         : mapX((lm1[4].x + lm1[8].x) * 0.5) / vw;
                     const rawY =
-                      g1 === 'FIST'
+                      g1 === 'FIST' || g1 === 'ZOOM'
                         ? mapY(lm1[9].y) / vh
                         : mapY((lm1[4].y + lm1[8].y) * 0.5) / vh;
                     const rawPX = mapX(lm1[8].x) / vw;
