@@ -108,11 +108,18 @@ export function App() {
   const [selectedCameraId, setSelectedCameraId] = useState('');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [panMode, setPanMode] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const videoElementRef = useRef<HTMLVideoElement | null>(null);
+  const skeletonCanvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
 
   useEffect(() => {
     const onFs = () => setIsFullscreen(Boolean(document.fullscreenElement));
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLSelectElement) return;
       if (e.key === 'Escape') {
         setHelpOpen(false);
         setMenuOpen(false);
@@ -120,6 +127,8 @@ export function App() {
         setSelectedPartId(null);
       } else if (e.key === 'r' || e.key === 'R') {
         setResetSignal((n) => n + 1);
+      } else if (e.key === 'h' || e.key === 'H') {
+        setZenMode((v) => !v);
       }
     };
     document.addEventListener('fullscreenchange', onFs);
@@ -280,13 +289,45 @@ export function App() {
     }
   };
 
+  // Composite Snapshot: combines background + mirrored AR video + skeleton overlay + WebGL 3D scene
   const handleSnapshot = () => {
     const canvases = Array.from(document.querySelectorAll('main canvas')) as HTMLCanvasElement[];
     const webglCanvas = canvases[canvases.length - 1];
     if (!webglCanvas) return;
+
+    const out = document.createElement('canvas');
+    out.width = webglCanvas.width;
+    out.height = webglCanvas.height;
+    const ctx = out.getContext('2d');
+    if (!ctx) return;
+
+    ctx.fillStyle = theme === 'dark' ? '#020617' : '#f1f5f9';
+    ctx.fillRect(0, 0, out.width, out.height);
+
+    const vid = videoElementRef.current;
+    if (cameraEnabled && arBackground && vid && vid.readyState >= 2) {
+      ctx.save();
+      ctx.globalAlpha = 0.4;
+      ctx.translate(out.width, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(vid, 0, 0, out.width, out.height);
+      ctx.restore();
+    }
+
+    const skel = skeletonCanvasRef.current;
+    if (cameraEnabled && skel && skel.width > 0 && skel.height > 0) {
+      ctx.drawImage(skel, 0, 0, out.width, out.height);
+    }
+
+    ctx.drawImage(webglCanvas, 0, 0, out.width, out.height);
+
+    ctx.fillStyle = theme === 'dark' ? 'rgba(248,250,252,0.72)' : 'rgba(15,23,42,0.72)';
+    ctx.font = '600 18px sans-serif';
+    ctx.fillText(`VisoLab · ${activeLab.toUpperCase()}`, 24, out.height - 22);
+
     const link = document.createElement('a');
     link.download = `visolab-${activeLab}-${Date.now()}.png`;
-    link.href = webglCanvas.toDataURL('image/png');
+    link.href = out.toDataURL('image/png');
     link.click();
   };
 
@@ -331,6 +372,8 @@ export function App() {
         onStatusChange={handleStatusChange}
         onQualityChange={handleQualityChange}
         onCamerasDetected={setCameras}
+        videoElementRef={videoElementRef}
+        skeletonCanvasRef={skeletonCanvasRef}
       />
 
       {/* AR Medical Scanner Corner Reticles */}
@@ -472,7 +515,7 @@ export function App() {
       })()}
 
       {/* Anatomy Organ Switcher Bar */}
-      {activeLab === 'heart' && !examActive && (
+      {!zenMode && activeLab === 'heart' && !examActive && (
         <div
           className={`fixed left-1/2 top-4 z-30 flex -translate-x-1/2 items-center gap-1 rounded-2xl border p-1 shadow-xl backdrop-blur-xl ${
             isDark
@@ -510,6 +553,7 @@ export function App() {
       )}
 
       {/* Bottom-Right Floating Action Buttons: Snapshot, Reset, Tools & Unified Menu */}
+      {!zenMode && (
       <div className="fixed bottom-4 right-4 z-30 flex items-center gap-2">
         {activeLab === 'heart' && (
           <button
@@ -597,9 +641,10 @@ export function App() {
           }`}
         >
           <Menu className="h-4 w-4" />
-          <span>Menyu</span>
+          <span>{t.menuLabel}</span>
         </button>
       </div>
+      )}
 
       {/* Contextual Tools Popover (Only for Active Lab!) */}
       {toolsOpen && (
@@ -1134,8 +1179,14 @@ export function App() {
         </div>
       )}
 
-      {/* How-To-Use (?) Modal */}
-      <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} t={t} />
+      {/* How-To-Use (?) + Live Gesture Calibration Modal */}
+      <HelpModal
+        open={helpOpen}
+        onClose={() => setHelpOpen(false)}
+        cameraEnabled={cameraEnabled}
+        handBadge={handBadge}
+        t={t}
+      />
     </div>
   );
 }

@@ -12,6 +12,8 @@ interface HandTrackerProps {
   onStatusChange: (status: 'idle' | 'loading' | 'ready' | 'error', errorMsg?: string) => void;
   onQualityChange: (quality: CameraQuality) => void;
   onCamerasDetected?: (devices: { deviceId: string; label: string }[]) => void;
+  videoElementRef?: React.MutableRefObject<HTMLVideoElement | null>;
+  skeletonCanvasRef?: React.MutableRefObject<HTMLCanvasElement | null>;
 }
 
 const HAND_CONNECTIONS: [number, number][] = [
@@ -181,6 +183,8 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
   onStatusChange,
   onQualityChange,
   onCamerasDetected,
+  videoElementRef,
+  skeletonCanvasRef,
 }) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -610,7 +614,10 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
   return (
     <>
       <video
-        ref={videoRef}
+        ref={(el) => {
+          videoRef.current = el;
+          if (videoElementRef) videoElementRef.current = el;
+        }}
         playsInline
         muted
         className={
@@ -622,7 +629,10 @@ export const HandTracker: React.FC<HandTrackerProps> = ({
       <canvas ref={probeCanvasRef} width={64} height={48} className="hidden" />
       {enabled && (
         <canvas
-          ref={canvasRef}
+          ref={(el) => {
+            canvasRef.current = el;
+            if (skeletonCanvasRef) skeletonCanvasRef.current = el;
+          }}
           className="pointer-events-none fixed inset-0 z-0 h-full w-full"
         />
       )}
